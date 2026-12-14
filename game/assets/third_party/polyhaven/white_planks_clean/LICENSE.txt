@@ -1,0 +1,6 @@
+White Planks Clean by Rob Tuytel, from Poly Haven.
+Source: https://polyhaven.com/a/white_planks_clean
+Licence: CC0 1.0 Universal (public domain). See https://polyhaven.com/license
+
+Files here are changed copies of the 1K maps: white_planks_clean_ar.webp holds the diffuse map in RGB and the
+roughness map in alpha. white_planks_clean_nor.jpg is the OpenGL normal map.

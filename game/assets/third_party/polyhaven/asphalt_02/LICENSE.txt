@@ -1,0 +1,6 @@
+Asphalt 02 by Rob Tuytel, from Poly Haven.
+Source: https://polyhaven.com/a/asphalt_02
+Licence: CC0 1.0 Universal (public domain). See https://polyhaven.com/license
+
+Files here are changed copies of the 1K maps: asphalt_02_ar.webp holds the diffuse map in RGB and the
+roughness map in alpha. asphalt_02_nor.jpg is the OpenGL normal map.

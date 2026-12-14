@@ -1,0 +1,6 @@
+Rock Face 03 by Dario Barresi and Rico Cilliers, from Poly Haven.
+Source: https://polyhaven.com/a/rock_face_03
+Licence: CC0 1.0 Universal (public domain). See https://polyhaven.com/license
+
+Files here are changed copies of the 1K maps: rock_face_03_ar.webp holds the diffuse map in RGB and the
+roughness map in alpha. rock_face_03_nor.jpg is the OpenGL normal map.

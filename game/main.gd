@@ -16,7 +16,6 @@ const TURBO_METER_WIDTH := 480.0
 const TURBO_COLOURS := [Color("6a7488"), Color("4fb7ff"), Color("ff9a3d"), Color("ff4fd8")]
 const TURBO_NAMES := ["", "Mini-turbo", "Super-turbo", "Ultra-turbo"]
 const LINED_UP_DEGREES := 20.0
-const PEOPLE := ["person_a", "person_b", "person_c", "person_d"]
 const MAX_BUBBLES := 4
 const CAMERA_HEIGHT := 4.6
 const CAMERA_BACK := 10.0
@@ -65,6 +64,8 @@ var offset_now := 0.0  # Metres along the route, updated each tick.
 var tube_camera := 0.0  # 1 while the camera is tucked in for a tunnel.
 var camera_heading := Vector3.FORWARD
 var camera_y := 0.0
+var people_view: People  # game/people.gd
+var sky_fx: Node3D  # game/sky.gd
 
 
 func _ready() -> void:
@@ -155,13 +156,9 @@ func _model(model_name: String) -> Node3D:
 func _build_world() -> void:
 	var city: Node3D = load("res://assets/city.glb").instantiate()
 	add_child(city)
-	var city_material := ShaderMaterial.new()
-	city_material.shader = load("res://city.gdshader")
-	var plain_material: ShaderMaterial = city_material.duplicate()
-	plain_material.set_shader_parameter("windows", false)
-	for mesh in city.find_children("*", "MeshInstance3D", true, false):
-		var building: bool = String(mesh.name).begins_with("buildings")
-		mesh.material_override = city_material if building else plain_material
+	var ground: Node3D = load("res://ground/ground.gd").new()  # GROUND module: materials of the city mesh.
+	add_child(ground)
+	ground.dress(city, route)
 	# Walls stop the bus. Ground and decks only carry it, so they sit on their own layers.
 	for body in city.find_children("*", "StaticBody3D", true, false):
 		var label := String(body.get_parent().name) + String(body.name)
@@ -172,36 +169,9 @@ func _build_world() -> void:
 		elif label.contains("ground"):
 			body.collision_layer = Bus.GROUND_LAYER
 
-	var moon := DirectionalLight3D.new()
-	moon.rotation_degrees = Vector3(-50, -35, 0)
-	moon.light_color = Color("a9c0ff")
-	moon.light_energy = 0.45
-	moon.shadow_enabled = true
-	moon.directional_shadow_max_distance = 200.0
-	add_child(moon)
-
-	var sky := Environment.new()
-	sky.background_mode = Environment.BG_SKY
-	sky.sky = Sky.new()
-	sky.sky.sky_material = ProceduralSkyMaterial.new()
-	sky.sky.sky_material.sky_top_color = Color("0f1c3f")
-	sky.sky.sky_material.sky_horizon_color = Color("e08a63")
-	sky.sky.sky_material.ground_horizon_color = Color("3b4a70")
-	sky.sky.sky_material.ground_bottom_color = Color("10182c")
-	sky.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	sky.ambient_light_color = Color("7f93c4")
-	sky.ambient_light_energy = 0.8
-	sky.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	sky.glow_enabled = true
-	sky.glow_bloom = 0.08
-	sky.glow_hdr_threshold = 0.9
-	sky.fog_enabled = true
-	sky.fog_light_color = Color("56658f")
-	sky.fog_density = 0.0016
-	sky.fog_sky_affect = 0.15
-	var world := WorldEnvironment.new()
-	world.environment = sky
-	add_child(world)
+	sky_fx = load("res://sky.gd").new()  # SKY module: moon, sky, fog, post effects, lamps, snow.
+	sky_fx.setup(self)
+	add_child(sky_fx)
 
 	bus = Bus.new()
 	add_child(bus)
@@ -231,63 +201,13 @@ func _build_world() -> void:
 	_build_trees()
 
 
-func _snowfall() -> GPUParticles3D:
-	var snow := GPUParticles3D.new()
-	snow.amount = 1800
-	snow.lifetime = 6.0
-	snow.preprocess = 6.0
-	snow.local_coords = false
-	snow.visibility_aabb = AABB(Vector3(-60, -40, -60), Vector3(120, 80, 120))
-	snow.position = Vector3(0, 14, -18)
-	var motion := ParticleProcessMaterial.new()
-	motion.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	motion.emission_box_extents = Vector3(45, 2, 45)
-	motion.gravity = Vector3(0.6, -4.0, 0.3)
-	motion.initial_velocity_min = 0.0
-	motion.initial_velocity_max = 0.5
-	snow.process_material = motion
-	var flake := QuadMesh.new()
-	flake.size = Vector2(0.09, 0.09)
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.albedo_color = Color(1, 1, 1, 0.9)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	flake.material = material
-	snow.draw_pass_1 = flake
-	return snow
+func _snowfall() -> Node3D:
+	return sky_fx.snowfall()
 
 
 ## Bright flakes for confetti and slide spray.
 func _particles(amount: int, life: float, burst: float) -> GPUParticles3D:
-	var node := GPUParticles3D.new()
-	node.amount = amount
-	node.lifetime = life
-	node.explosiveness = burst
-	node.local_coords = false
-	node.visibility_aabb = AABB(Vector3(-40, -20, -40), Vector3(80, 60, 80))
-	var motion := ParticleProcessMaterial.new()
-	motion.direction = Vector3.UP
-	motion.spread = 70.0
-	motion.initial_velocity_min = 6.0
-	motion.initial_velocity_max = 18.0
-	motion.gravity = Vector3(0, -20, 0)
-	var colours := Gradient.new()
-	colours.colors = PackedColorArray([Color("ff3b4e"), Color("ffd23f"), Color("35c46f"), Color("ffffff")])
-	colours.offsets = PackedFloat32Array([0.0, 0.33, 0.66, 1.0])
-	var ramp := GradientTexture1D.new()
-	ramp.gradient = colours
-	motion.color_initial_ramp = ramp
-	node.process_material = motion
-	var flake := QuadMesh.new()
-	flake.size = Vector2(0.35, 0.35)
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.vertex_color_use_as_albedo = true
-	flake.material = material
-	node.draw_pass_1 = flake
-	return node
+	return sky_fx.particles(amount, life, burst)
 
 
 func _pop(at: Vector3) -> void:
@@ -311,84 +231,31 @@ func _build_route_line() -> void:
 	var offset := 0.0
 	while offset <= length:
 		var at := curve.sample_baked(offset)
-		var side := _right_of(offset) * 0.3
+		var side := _right_of(offset) * 0.36
+		strip.set_uv(Vector2(0.0, offset))
 		strip.add_vertex(at - side + Vector3.UP * 0.1)
+		strip.set_uv(Vector2(1.0, offset))
 		strip.add_vertex(at + side + Vector3.UP * 0.1)
 		offset += 3.0
 	var line := MeshInstance3D.new()
 	line.mesh = strip.commit()
-	var material := _glow(GOLD)
-	material.emission_energy_multiplier = 0.5
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var material := ShaderMaterial.new()  # GROUND module: gold with a dark rim and slow arrows. Tune it in the shader.
+	material.shader = load("res://ground/ground_route_line.gdshader")
+	material.set_shader_parameter("gold", GOLD)
 	line.material_override = material
 	add_child(line)
 
 
 ## Strings of lights across the street, like Markens gate in December.
 func _build_garlands() -> void:
-	var spots := PackedVector3Array()
-	var offset := 25.0
-	while offset < curve.get_baked_length():
-		var centre := curve.sample_baked(offset)
-		var side := _right_of(offset)
-		for i in range(-6, 7):
-			var t := i / 6.0
-			spots.append(centre + side * t * 9.0 + Vector3.UP * (7.2 - 1.3 * (1.0 - t * t)))
-		offset += 60.0
-	var bulbs := MultiMesh.new()
-	bulbs.transform_format = MultiMesh.TRANSFORM_3D
-	bulbs.mesh = SphereMesh.new()
-	bulbs.mesh.radius = 0.11
-	bulbs.mesh.height = 0.22
-	bulbs.mesh.radial_segments = 6
-	bulbs.mesh.rings = 3
-	bulbs.instance_count = spots.size()
-	for i in spots.size():
-		bulbs.set_instance_transform(i, Transform3D(Basis(), spots[i]))
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = bulbs
-	var material := _glow(Color("ffcf7a"))
-	material.emission_energy_multiplier = 4.0
-	node.material_override = material
-	add_child(node)
+	sky_fx.build_roadside()  # Garlands, street lamps and tunnel light.
 
 
-## Real tree positions from the laser data, one MultiMesh per 500 m so far trees can be skipped.
+## NATURE module: trees and roadside decoration. See game/nature.gd and tools/nature_bake.gd.
 func _build_trees() -> void:
-	var groups := {}
-	for tree in route["trees"]:
-		var key := Vector2i(int(tree[0]) / 500, int(tree[1]) / 500)  # x and z
-		if not groups.has(key):
-			groups[key] = []
-		groups[key].append(tree)
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.0
-	cone.bottom_radius = 0.3
-	cone.height = 1.0
-	cone.radial_segments = 6
-	cone.rings = 1
-	cone.cap_bottom = false
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	for key in groups:
-		var trees: Array = groups[key]
-		var forest := MultiMesh.new()
-		forest.transform_format = MultiMesh.TRANSFORM_3D
-		forest.use_colors = true
-		forest.mesh = cone
-		forest.instance_count = trees.size()
-		for i in trees.size():
-			var tree: Array = trees[i]
-			var size: float = tree[2]
-			var basis := Basis().scaled(Vector3(size, size, size))
-			forest.set_instance_transform(i, Transform3D(basis, Vector3(tree[0], tree[3] + size * 0.5, tree[1])))
-			var shade := 0.75 + fmod(tree[0] * 7.3 + tree[1] * 3.1, 1.0) * 0.5
-			forest.set_instance_color(i, Color(0.05, 0.13, 0.08) * shade)
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = forest
-		node.material_override = material
-		node.visibility_range_end = 1100.0
-		add_child(node)
+	var nature: Script = load("res://nature.gd")
+	if nature:
+		add_child(nature.new())
 
 
 func _right_of(offset: float) -> Vector3:
@@ -398,61 +265,12 @@ func _right_of(offset: float) -> Vector3:
 
 
 func _build_course() -> void:
-	for stop in stops:
-		var beacon := MeshInstance3D.new()
-		var pillar := CylinderMesh.new()
-		pillar.top_radius = STOP_RADIUS
-		pillar.bottom_radius = STOP_RADIUS
-		pillar.height = 18.0
-		pillar.cap_top = false
-		pillar.cap_bottom = false
-		beacon.mesh = pillar
-		var material := StandardMaterial3D.new()
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		material.albedo_color = Color(1.0, 0.72, 0.1, 0.22)
-		beacon.material_override = material
-		beacon.position = stop["pos"] + Vector3.UP * 9.0
-		stop["beacon_material"] = material
-		add_child(beacon)
-
-		var label := Label3D.new()
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.no_depth_test = true
-		label.fixed_size = true
-		label.pixel_size = 0.0012
-		label.font_size = 40
-		label.outline_size = 12
-		label.position = stop["pos"] + Vector3.UP * 12.0
-		add_child(label)
-
-		var side := _right_of(stop["along"])
-		var shelter := _model("shelter")
-		shelter.position = stop["pos"] + side * 7.5
-		shelter.rotation.y = atan2(-side.z, side.x) + PI / 2.0
-		add_child(shelter)
-
-		stop["people"] = []
-		var along_road := side.cross(Vector3.UP)
-		for i in stop["count"]:
-			var person := _model(PEOPLE[(i + int(stop["along"])) % PEOPLE.size()])
-			var spot: Vector3 = stop["pos"] + side * (6.2 + (i % 2) * 1.3) + along_road * (i - stop["count"] / 2.0) * 1.5
-			person.position = spot
-			person.rotation.y = atan2(-side.x, -side.z) + PI  # Facing the road.
-			add_child(person)
-			stop["people"].append({"node": person, "spot": spot})
-
-		var lamp := OmniLight3D.new()
-		lamp.position = stop["pos"] + Vector3.UP * 4.0
-		lamp.light_color = Color("ffc873")
-		lamp.light_energy = 1.6
-		lamp.omni_range = 18.0
-		add_child(lamp)
-
-		stop["beacon"] = beacon
-		stop["label"] = label
-		_update_stop(stop)
+	people_view = People.new()
+	add_child(people_view)
+	people_view.setup(self)
+	for i in stops.size():
+		people_view.build_stop(stops[i], i)  # Beacon, label, shelter, passengers and lamp.
+		_update_stop(stops[i])
 
 	for entry in route["course"]:
 		var offset: float = entry[0] * _route_scale()
@@ -463,7 +281,7 @@ func _build_course() -> void:
 
 	var start := 600.0
 	while start < curve.get_baked_length():
-		var car := _model("car_blue" if traffic.size() % 2 == 0 else "car_grey")
+		var car := VehicleFx.traffic_car(traffic.size())
 		add_child(car)
 		var way := -1.0 if traffic.size() % 2 == 0 else 1.0  # -1 oncoming, 1 same way as the bus.
 		traffic.append({"start": start, "offset": start, "node": car, "way": way, "cool": 0.0})
@@ -477,11 +295,13 @@ func items_rotation(kind: String, offset: float) -> Vector3:
 
 
 func _item_node(kind: String, pos: Vector3, offset: float) -> Node3D:
-	var node := _model("car_grey" if kind == "car" else kind)
+	var node := _model(VehicleFx.parked_car(offset) if kind == "car" else kind)
 	if kind == "car" or kind == "ramp":
 		node.rotation.y = atan2(-_right_of(offset).z, _right_of(offset).x)
 	node.position = pos
 	add_child(node)
+	if kind != "car":
+		people_view.dress_item(node, kind)
 	return node
 
 
@@ -511,145 +331,11 @@ func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud["layer"] = layer
-
-	var meter := ColorRect.new()
-	meter.color = Color(0.04, 0.07, 0.14, 0.8)
-	meter.position = Vector2(720, 830)
-	meter.size = Vector2(TURBO_METER_WIDTH, 26)
-	meter.visible = false
-	layer.add_child(meter)
-	for level in Rules.TURBO_AFTER.size():
-		var zone := ColorRect.new()
-		var from: float = Rules.TURBO_AFTER[level]
-		var to: float = Rules.TURBO_AFTER[level + 1] if level + 1 < Rules.TURBO_AFTER.size() else TURBO_METER_SECONDS
-		zone.color = TURBO_COLOURS[level + 1]
-		zone.position.x = from / TURBO_METER_SECONDS * TURBO_METER_WIDTH
-		zone.size = Vector2((to - from) / TURBO_METER_SECONDS * TURBO_METER_WIDTH, 26)
-		meter.add_child(zone)
-	var marker := ColorRect.new()
-	marker.color = Color.WHITE
-	marker.position.y = -6
-	marker.size = Vector2(8, 38)
-	meter.add_child(marker)
-	hud["turbo"] = meter
-	hud["turbo_marker"] = marker
-
-	_build_select(layer)
-
-	var map := Minimap.new()
-	layer.add_child(map)
-	map.setup(self, route)
-	map.position = Vector2(40, 740)
-	hud["map"] = map
-
-	hud["score"] = _label(layer, Vector2(40, 24), 60)
-	hud["status"] = _label(layer, Vector2(40, 110), 32)
-	hud["clock"] = _label(layer, Vector2(0, 16), 88, true)
-	hud["speed"] = _label(layer, Vector2(1560, 950), 52)
-	hud["flash"] = _label(layer, Vector2(0, 210), 60, true)
-	hud["hint"] = _label(layer, Vector2(0, 800), 44, true)
-
-	var hold := ProgressBar.new()
-	hold.position = Vector2(660, 870)
-	hold.custom_minimum_size = Vector2(600, 26)
-	hold.max_value = STOP_HOLD_SECONDS
-	hold.show_percentage = false
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = GOLD
-	hold.add_theme_stylebox_override("fill", fill)
-	hold.visible = false
-	layer.add_child(hold)
-	hud["hold"] = hold
-
-	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.05, 0.11, 0.72)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(dim)
-	hud["dim"] = dim
-
-	hud["title"] = _label(layer, Vector2(0, 110), 124, true)
-	hud["title"].add_theme_color_override("font_color", GOLD)
-	hud["subtitle"] = _label(layer, Vector2(0, 268), 40, true)
-	hud["center"] = _label(layer, Vector2(0, 350), 38, true)
-
-	var name_box := LineEdit.new()
-	name_box.position = Vector2(660, 860)
-	name_box.custom_minimum_size = Vector2(600, 76)
-	name_box.max_length = 20
-	name_box.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_box.placeholder_text = "Lagnavn"
-	name_box.add_theme_font_size_override("font_size", 40)
-	name_box.text_submitted.connect(_on_name_submitted)
-	layer.add_child(name_box)
-	hud["name"] = name_box
-	hud["credits"] = _label(layer, Vector2(0, 1030), 22, true)
+	hud["view"] = load("res://hud/hud_view.gd").new()  # HUD module: every display, and the rest of `hud`.
+	layer.add_child(hud["view"])
+	hud["view"].setup(self)
+	hud["name"].text_submitted.connect(_on_name_submitted)
 	hud["credits"].text = route["credits"]
-
-
-func _build_select(layer: CanvasLayer) -> void:
-	var panel := ColorRect.new()
-	panel.color = Color(0.03, 0.05, 0.11, 0.82)
-	panel.position = Vector2(1180, 170)
-	panel.size = Vector2(660, 700)
-	panel.visible = false
-	layer.add_child(panel)
-	hud["select"] = panel
-	var title := Label.new()
-	title.position = Vector2(0, 26)
-	title.size = Vector2(660, 0)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 56)
-	title.add_theme_color_override("font_color", GOLD)
-	panel.add_child(title)
-	hud["select_name"] = title
-	var about := Label.new()
-	about.position = Vector2(40, 120)
-	about.size = Vector2(580, 0)
-	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	about.add_theme_font_size_override("font_size", 30)
-	panel.add_child(about)
-	hud["select_about"] = about
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = GOLD
-	var bars := []
-	var names := ["Fart", "Akselerasjon", "Styring", "Passasjerer", "Tyngde"]
-	for i in names.size():
-		var label := Label.new()
-		label.text = names[i]
-		label.position = Vector2(40, 232 + i * 74)
-		label.add_theme_font_size_override("font_size", 30)
-		panel.add_child(label)
-		var bar := ProgressBar.new()
-		bar.position = Vector2(290, 240 + i * 74)
-		bar.custom_minimum_size = Vector2(330, 28)
-		bar.max_value = 5
-		bar.show_percentage = false
-		bar.add_theme_stylebox_override("fill", fill)
-		panel.add_child(bar)
-		bars.append(bar)
-	hud["select_bars"] = bars
-	var hint := Label.new()
-	hint.text = "Piltaster: velg     Enter: kjør     Esc: tilbake"
-	hint.position = Vector2(0, 624)
-	hint.size = Vector2(660, 0)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 26)
-	panel.add_child(hint)
-
-
-func _label(layer: CanvasLayer, at: Vector2, font_size: int, centred := false) -> Label:
-	var label := Label.new()
-	label.position = at
-	if centred:
-		label.size = Vector2(1920, 0)
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 12)
-	layer.add_child(label)
-	return label
 
 
 func _set_menu(title: String, subtitle: String, body: String) -> void:
@@ -660,22 +346,12 @@ func _set_menu(title: String, subtitle: String, body: String) -> void:
 	hud["center"].text = body
 	hud["credits"].visible = open
 	hud["map"].visible = not open
-
-
-func _top_list(count: int) -> String:
-	var lines := ""
-	for i in mini(count, high_scores.size()):
-		var vehicle: String = high_scores[i].get("vehicle", "")
-		lines += "%d.  %s%s   %d\n" % [i + 1, high_scores[i]["team"], " (%s)" % vehicle if vehicle else "", high_scores[i]["score"]]
-	return lines
+	hud["view"].sync()
 
 
 func _show_name_entry() -> void:
 	state = State.NAME
-	var body := "Stopp på holdeplassene og hent passasjerer.\nKjør rent for å bygge opp rekka.\n\nW A S D  eller  piltaster     Mellomrom + styring: drift     H: tut\nHold driften lenge for turbo, og slipp med nesa mot veien!     R: tilbake på veien     Esc: avbryt\n\n"
-	if not high_scores.is_empty():
-		body += "TOPPLISTE\n" + _top_list(3)
-	_set_menu("SISTE BUSS", "Agder Kaos Trafikk", body)
+	_set_menu("SISTE BUSS", "Agder Kaos Trafikk", "")  # The help text and the top three are in hud/hud_menu.gd.
 	hud["name"].text = ""
 	hud["name"].visible = true
 	hud["name"].grab_focus()
@@ -701,7 +377,7 @@ func _pick_vehicle(index: int) -> void:
 	selected_vehicle = posmod(index, Bus.VEHICLES.size())
 	bus.apply_vehicle(selected_vehicle)
 	var vehicle: Dictionary = bus.vehicle
-	hud["select_name"].text = "< %s >" % vehicle["name"]
+	hud["select_name"].text = vehicle["name"]  # The arrows are in hud/hud_select.gd.
 	hud["select_about"].text = vehicle["about"]
 	for i in hud["select_bars"].size():
 		hud["select_bars"][i].value = vehicle["bars"][i]
@@ -915,32 +591,14 @@ func _say(kind: String, target: Node3D, seconds := 2.2) -> void:
 			bubble["label"].queue_free()
 	if bubbles.size() >= MAX_BUBBLES:
 		bubbles.pop_front()["label"].queue_free()
-	var label := Label.new()
-	label.text = lines[next % lines.size()]
-	label.add_theme_font_size_override("font_size", 28)
-	label.add_theme_color_override("font_color", Color("15171a"))
-	var shape := StyleBoxFlat.new()
-	shape.bg_color = Color.WHITE
-	shape.set_corner_radius_all(18)
-	shape.set_content_margin_all(12)
-	shape.border_color = Color("15171a")
-	shape.set_border_width_all(3)
-	label.add_theme_stylebox_override("normal", shape)
-	var tail := ColorRect.new()
-	tail.color = Color.WHITE
-	tail.size = Vector2(18, 18)
-	tail.rotation = PI / 4.0
-	tail.position = Vector2(34, 44)
-	tail.show_behind_parent = true
-	label.add_child(tail)
-	hud["layer"].add_child(label)
+	var label: Control = hud["view"].say(lines[next % lines.size()])
 	bubbles.append({"label": label, "target": target, "left": seconds, "height": 5.5 if target == bus else 3.2})
 
 
 func _update_bubbles(dt: float) -> void:
 	for bubble in bubbles.duplicate():
 		bubble["left"] -= dt
-		var label: Label = bubble["label"]
+		var label: Control = bubble["label"]
 		var target: Node3D = bubble["target"]
 		if bubble["left"] <= 0.0 or not target.visible:
 			bubbles.erase(bubble)
@@ -948,7 +606,7 @@ func _update_bubbles(dt: float) -> void:
 			continue
 		var at: Vector3 = target.global_position + Vector3.UP * bubble["height"]
 		label.visible = not camera.is_position_behind(at)
-		label.position = camera.unproject_position(at) - Vector2(label.size.x * 0.3, label.size.y + 18.0)
+		label.place(camera.unproject_position(at))  # The tail of the bubble points at the speaker.
 
 
 func _clear_bubbles() -> void:
@@ -1012,10 +670,7 @@ func _serve(index: int) -> void:
 
 ## A passenger gets pulled into the bus.
 func _board(person: Node3D, order: int) -> void:
-	var hop := create_tween().set_parallel()
-	hop.tween_property(person, "position", bus.global_position + Vector3.UP * 2.0, 0.28).set_delay(order * 0.07)
-	hop.tween_property(person, "scale", Vector3.ONE * 0.2, 0.28).set_delay(order * 0.07)
-	hop.chain().tween_callback(func(): person.visible = false)
+	people_view.board(person, order)
 
 
 func _finish() -> void:
@@ -1110,6 +765,7 @@ func _take(item: Dictionary, respawn: float) -> void:
 	item["active"] = false
 	item["respawn"] = respawn
 	item["node"].visible = false
+	people_view.taken(item)
 
 
 ## A car always flies. It only costs the driver when the bus is not ramming.
@@ -1130,6 +786,7 @@ func _launch(node: Node3D) -> void:
 	flight.tween_property(node, "position", node.position + away, 1.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	flight.tween_property(node, "rotation", node.rotation + Vector3(11.0, 7.0, 5.0), 1.3)
 	flight.chain().tween_callback(func(): node.visible = false)
+	people_view.launched(node)
 
 
 func _on_landed(seconds: float) -> void:
@@ -1149,6 +806,7 @@ func _knock(node: Node3D) -> void:
 	flight.tween_property(node, "position", node.position + away, 0.5)
 	flight.tween_property(node, "rotation", Vector3(6.0, 2.0, 4.0), 0.5)
 	flight.chain().tween_callback(func(): node.visible = false)
+	people_view.knocked(node)
 
 
 func _move_traffic(dt: float) -> void:
@@ -1206,20 +864,12 @@ func _end_round() -> void:
 		return
 	high_scores = Rules.add_high_score(high_scores, team, rules.score, bus.vehicle["name"])
 	_save_high_scores()
-	_set_menu(team, "%d poeng" % rules.score,
-		"%d passasjerer, %d krasj\n\nTOPPLISTE\n%s\nTrykk Enter for neste lag" % [rules.passengers, rules.crashes, _top_list(Rules.MAX_HIGH_SCORES)])
+	_set_menu(team, "%d poeng" % rules.score, "")  # The rest of the results screen is in hud/hud_results.gd.
 
 
 func _flash(text: String, colour := Color.WHITE) -> void:
-	var label: Label = hud["flash"]
-	label.text = text
-	label.modulate = colour
-	label.pivot_offset = Vector2(960, 40)
-	label.scale = Vector2(1.25, 1.25)
-	var fade := create_tween()
-	fade.tween_property(label, "scale", Vector2.ONE, 0.12)
-	fade.tween_interval(0.9)
-	fade.tween_property(label, "modulate:a", 0.0, 0.5)
+	hud["flash"].text = text
+	hud["view"].flash(text, colour)
 
 
 ## First open stop still ahead of the bus.
@@ -1293,13 +943,7 @@ func _update_hud() -> void:
 		var is_next := is_same(stop, next)
 		var close: bool = bus.global_position.distance_to(stop["pos"]) < 200.0
 		stop["label"].visible = playing and (is_next or close)
-		var gap: float = camera.global_position.distance_to(stop["pos"])
-		var fade := clampf((gap - STOP_RADIUS - 6.0) / 40.0, 0.0, 1.0)  # Inside the column it would tint the whole screen.
-		stop["beacon_material"].albedo_color.a = (0.3 if is_next else 0.08) * fade * (1.0 if playing else 0.0)
-		if is_next and close and stop["restock"] <= 0.0:
-			for i in stop["people"].size():
-				var person: Dictionary = stop["people"][i]
-				person["node"].position.y = person["spot"].y + absf(sin(round_clock * 7.0 + i)) * 0.7
+		people_view.show_stop(stop, is_next, close, playing)  # Beacon strength and the mood of the crowd.
 	var status := ""
 	if playing:
 		status = "Rekke x%d" % maxi(rules.streak, 1)

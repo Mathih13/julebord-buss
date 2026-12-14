@@ -1,0 +1,170 @@
+[
+ {
+  "name": "passenger_00",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 1.013
+ },
+ {
+  "name": "passenger_01",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 0.921
+ },
+ {
+  "name": "passenger_02",
+  "carry": "skis",
+  "hold": "right",
+  "hold_angle": 38.0,
+  "top": 0.932
+ },
+ {
+  "name": "passenger_03",
+  "carry": "gift_bag",
+  "hold": "left",
+  "hold_angle": 72.0,
+  "top": 1.013
+ },
+ {
+  "name": "passenger_04",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 0.87
+ },
+ {
+  "name": "passenger_05",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 0.728
+ },
+ {
+  "name": "passenger_06",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 0.921
+ },
+ {
+  "name": "passenger_07",
+  "carry": "present",
+  "hold": "left",
+  "hold_angle": 72.0,
+  "top": 1.013
+ },
+ {
+  "name": "passenger_08",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 0.921
+ },
+ {
+  "name": "passenger_09",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 0.921
+ },
+ {
+  "name": "passenger_10",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 1.013
+ },
+ {
+  "name": "passenger_11",
+  "carry": "gift_bag",
+  "hold": "left",
+  "hold_angle": 72.0,
+  "top": 0.776
+ },
+ {
+  "name": "passenger_12",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 0.818
+ },
+ {
+  "name": "passenger_13",
+  "carry": "present",
+  "hold": "left",
+  "hold_angle": 72.0,
+  "top": 1.013
+ },
+ {
+  "name": "passenger_14",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 1.013
+ },
+ {
+  "name": "passenger_15",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 0.921
+ },
+ {
+  "name": "passenger_16",
+  "carry": "skis",
+  "hold": "right",
+  "hold_angle": 38.0,
+  "top": 0.932
+ },
+ {
+  "name": "passenger_17",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 0.87
+ },
+ {
+  "name": "passenger_18",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 0.728
+ },
+ {
+  "name": "passenger_19",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 0.921
+ },
+ {
+  "name": "passenger_20",
+  "carry": "gift_bag",
+  "hold": "left",
+  "hold_angle": 72.0,
+  "top": 1.013
+ },
+ {
+  "name": "passenger_21",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 1.013
+ },
+ {
+  "name": "passenger_22",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 0.921
+ },
+ {
+  "name": "passenger_23",
+  "carry": "",
+  "hold": "",
+  "hold_angle": 0.0,
+  "top": 0.921
+ }
+]

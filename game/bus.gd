@@ -69,6 +69,7 @@ var vehicle: Dictionary = VEHICLES[0]
 var trailer: Node3D  # Rear half of the articulated bus.
 var shape: CollisionShape3D
 var headlights: SpotLight3D
+var fx: VehicleFx  # Wheels, lamps and lights. Visual only.
 var since_landing := 10.0
 
 
@@ -85,6 +86,9 @@ func _ready() -> void:
 	headlights.spot_range = 60.0
 	headlights.spot_angle = 38.0
 	add_child(headlights)
+	fx = VehicleFx.new()
+	add_child(fx)
+	fx.setup(self)
 	apply_vehicle(0)
 
 
@@ -104,6 +108,7 @@ func apply_vehicle(index: int) -> void:
 		trailer.add_child(load("res://assets/models/%s.glb" % vehicle["rear"]).instantiate())
 	shape.shape.size = Vector3(vehicle["width"], 3.0, vehicle["length"])
 	headlights.position.z = -vehicle["hit_length"] * 0.5 - 0.1
+	fx.dress()
 
 
 ## Call after placing the bus by hand.
