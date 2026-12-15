@@ -76,6 +76,7 @@ func dress(city: Node3D, route: Dictionary) -> void:
 		_dress_plain(city)
 		return
 	preload("res://ground/tunnel_cut.gd").prepare(city, route)
+	add_child(preload("res://assets/winter.scn").instantiate())
 	var noise: Texture2D = load("res://ground/ground_noise.png")
 	var snow_nor: Texture2D = _texture("snow_02", "nor.jpg")
 	var shared := {"noise_tex": noise, "snow_nor": snow_nor, "snow_colour": SNOW_COLOUR, "snow_shade": SNOW_SHADE,
@@ -100,7 +101,16 @@ func dress(city: Node3D, route: Dictionary) -> void:
 		"porch_energy": PORCH_ENERGY, "lit_homes": LIT_HOMES, "lit_blocks": LIT_BLOCKS, "advent_share": ADVENT_SHARE})
 	var water := _material("ground_water", {}, {"noise_tex": noise, "water_colour": WATER_COLOUR,
 		"wave_height": WAVE_HEIGHT, "wave_speed": WAVE_SPEED})
+	var bores := PackedVector4Array()
+	for tunnel in route.tunnels:
+		var a: Array = route.path[floori(tunnel[0] / Bake.PATH_STEP)]
+		var b: Array = route.path[floori(tunnel[1] / Bake.PATH_STEP)]
+		var axis := Vector2(b[0] - a[0], b[1] - a[1]).normalized()
+		bores.append(Vector4((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, axis.x, axis.y))
+	var count := bores.size()
+	bores.resize(4)
 	var span := _material("ground_span", shared, {
+		"bores": bores, "bore_count": mini(count, 4),
 		"concrete_ar": _texture("concrete_wall_008", "ar.webp"), "concrete_nor": _texture("concrete_wall_008", "nor.jpg"),
 		"light_energy": TUNNEL_LIGHT_ENERGY})
 	var edge := _material("ground_edge", shared, {"dirt_colour": DIRT_COLOUR, "dirt_amount": DIRT_AMOUNT})
@@ -147,15 +157,18 @@ func _zebras(route: Dictionary) -> ImageTexture:
 			crossings.append(at)
 	var width := 2048
 	var data := PackedFloat32Array()
-	data.resize(width)
+	data.resize(width * 2)
 	for i in width:
 		var metres: float = (i + 0.5) / width * route["length_m"]
 		var best := -1000.0
 		for at in crossings:
 			if absf(at - metres) < absf(best - metres):
 				best = at
-		data[i] = best
-	var image := Image.create_from_data(width, 1, false, Image.FORMAT_RF, data.to_byte_array())
+		data[2 * i] = best
+		var sample := metres / Bake.PATH_STEP
+		var index := mini(floori(sample), route.heights.size() - 2)
+		data[2 * i + 1] = lerpf(route.heights[index], route.heights[index + 1], sample - index)
+	var image := Image.create_from_data(width, 1, false, Image.FORMAT_RGF, data.to_byte_array())
 	return ImageTexture.create_from_image(image)
 
 

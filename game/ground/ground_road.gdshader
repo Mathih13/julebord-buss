@@ -21,7 +21,7 @@ uniform float packed_snow = 0.42;  // 0 = no packed snow on the road, 1 = mostly
 uniform float ridge_middle = 0.35;  // 0..1. How much snow stays in the middle of a lane.
 uniform float slush_tone = 0.5;  // Brightness of the slush at the rim of the snow patches. 1 = clean snow.
 uniform float lane_width = 3.3;
-uniform sampler2D stop_tex : filter_nearest, repeat_disable;  // Per 8 m of route: route metres of the nearest zebra crossing.
+uniform sampler2D stop_tex : filter_nearest, repeat_disable;  // Per 8 m of route: route metres of the nearest zebra crossing and route elevation.
 uniform float route_length = 16614.0;
 uniform vec3 paint_colour : source_color = vec3(0.82, 0.82, 0.78);
 uniform float zebra_length = 3.2;  // Metres along the road.
@@ -54,7 +54,8 @@ void fragment() {
 
 	// Wheel tracks. Two lanes either side of the route line. Cars keep the wheel paths bare. Snow stays in a
 	// thin ridge in the middle of each lane, in a wider ridge between the lanes, and on the shoulder.
-	float on_route = step(abs(route_uv.x), 900.0);
+	vec2 route_info = texture(stop_tex, vec2(route_uv.y / route_length, 0.5)).rg;
+	float on_route = step(abs(route_uv.x), 900.0) * (1.0 - smoothstep(1.8, 3.4, abs(route_info.y - world_pos.y)));
 	vec4 along = texture(noise_tex, vec2(route_uv.y / 160.0, route_uv.y / 23.0));
 	float lane_x = abs(route_uv.x + (along.r - 0.5) * track_wander);
 	float in_lane = abs(mod(lane_x, lane_width) - lane_width * 0.5);  // 0 in the middle of a lane.
@@ -100,7 +101,7 @@ void fragment() {
 
 	// Zebra crossing before each stop: bars of 0.5 m along the road. Tyres have worn the paint in the tracks.
 	if (on_route > 0.5) {
-		float zebra_at = texture(stop_tex, vec2(route_uv.y / route_length, 0.5)).r;
+		float zebra_at = route_info.x;
 		float along_m = route_uv.y - zebra_at;
 		if (abs(along_m) < zebra_length) {
 			vec2 px = max(vec2(fwidth(route_uv.x), fwidth(route_uv.y)), vec2(0.001));
@@ -133,8 +134,8 @@ void fragment() {
 	float dash = cover(mod(route_uv.y, 9.0), 2.0, 5.8, footprint.y);
 	float paint = cover(x, 3.18, 3.38, footprint.x) * dash;
 	paint += cover(x, 5.87, 6.04, footprint.x) * 0.84;
-	float crossing = texture(stop_tex, vec2(route_uv.y / route_length, 0.5)).r;
-	paint *= smoothstep(1.75, 2.2, abs(route_uv.y - crossing));
+	float crossing = route_info.x;
+	paint *= on_route * smoothstep(1.75, 2.2, abs(route_uv.y - crossing));
 	paint *= (1.0 - smoothstep(0.25, 0.9, footprint.x)) * (1.0 - smoothstep(65.0, 150.0, distance_m));
 	paint *= (0.66 + 0.34 * mid.b) * (1.0 - 0.52 * snowy);
 	albedo = mix(albedo, vec3(0.83, 0.88, 0.91), paint);

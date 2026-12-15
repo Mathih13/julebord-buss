@@ -16,6 +16,8 @@ uniform float light_energy = 7.0;  // Emission of the tunnel strip lights.
 uniform float concrete_tile = 3.1;
 uniform float panel_top = 4.4;  // Metres above the wall foot. The road is 1 m above the foot.
 
+uniform vec4 bores[4]; // Midpoint and axis in map coordinates.
+uniform int bore_count;
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying vec3 wall;  // along, above the foot, below the top
@@ -60,7 +62,33 @@ void fragment() {
 			vec3 panels = panel_colour * (0.85 + 0.25 * stain.g) * mix(grain, vec3(1.0), 0.6);
 			panels *= 1.0 - 0.5 * joint * (1.0 - smoothstep(0.03, 0.15, px.x));
 			panels *= 0.6 + 0.4 * smoothstep(1.45, 2.3, wall.y);  // Road dirt low on the wall.
-			albedo = mix(albedo, panels, panel);
+			// A continuous backlit mountain frieze. Use map coordinates along
+			// the tunnel so the skyline survives bends and panel boundaries.
+			int bore = 0;
+			float nearest = 1e12;
+			for (int i = 0; i < bore_count; i++) {
+				vec2 d = world_pos.xz - bores[i].xy;
+				if (dot(d, d) < nearest) {
+					bore = i;
+					nearest = dot(d, d);
+				}
+			}
+			float s = dot(world_pos.xz, bores[bore].zw);
+			vec3 ink = bore == 0 ? vec3(1.0, 0.092, 0.035)
+				: (bore == 1 ? vec3(0.04, 0.57, 1.0) : vec3(0.03, 0.95, 0.5));
+			float ridge = abs(fract(s * 0.062) - 0.5) * 3.0 + abs(fract(s * 0.18) - 0.5) * 0.9;
+			float sky = smoothstep(2.4, 2.45, wall.y - ridge);
+			float peak = smoothstep(2.05, 2.1, wall.y - ridge);
+			float near = smoothstep(1.8, 1.84, wall.y - abs(fract(s * 0.108) - 0.5) * 2.4);
+			float mural = cover(wall.y, 1.55, 4.92, px.y);
+			vec3 print_colour = mix(vec3(0.026, 0.046, 0.085), vec3(0.10, 0.19, 0.31), near);
+			print_colour = mix(print_colour, vec3(0.78, 0.84, 1.0), peak);
+			print_colour = mix(print_colour, ink * 0.52, sky);
+			panels *= print_colour;
+			albedo = mix(albedo, panels, mural);
+			emission = mural * (ink * (0.13 + 0.25 * (4.92 - wall.y)) * sky + print_colour * 0.18);
+			// Reflective markers along the concrete kerb.
+			emission += vec3(1.0, 0.68, 0.28) * cover(wall.y, 1.12, 1.29, px.y) * step(0.84, fract(s / 4.0));
 			roughness = mix(roughness, 0.42, panel);
 			bump = mix(bump, vec3(0.0, 0.0, 1.0), panel * 0.8);
 		}
