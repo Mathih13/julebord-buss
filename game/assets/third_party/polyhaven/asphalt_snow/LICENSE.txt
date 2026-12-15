@@ -1,0 +1,6 @@
+Asphalt Snow by eye-candy.xyz, from Poly Haven.
+Source: https://polyhaven.com/a/asphalt_snow
+Licence: CC0 1.0 Universal (public domain). See https://polyhaven.com/license
+
+Files here are changed copies of the 1K maps: asphalt_snow_ar.webp holds the diffuse map in RGB and the
+roughness map in alpha. asphalt_snow_nor.jpg is the OpenGL normal map.

@@ -117,6 +117,10 @@ func _initialize() -> void:
 	await physics_frame
 	assert(again.high_scores.size() == 1, "high scores survive a restart")
 
+	# Both scenes still have the menu playing. Let the audio thread release those streams.
+	main.audio.shutdown()
+	again.audio.shutdown()
+	await create_timer(0.08).timeout
 	DirAccess.remove_absolute(SAVE)
 	print("flow ok")
 	quit()

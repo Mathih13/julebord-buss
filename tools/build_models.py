@@ -6,6 +6,10 @@ Blender +Y becomes Godot forward (-Z). Sizes are metres and match the collision 
 import math, os, sys
 import bpy
 
+# Superseded. tools/build_vehicles.py and tools/build_people.py write every model that the game loads.
+# This script would overwrite those files with the old models, so it stops here. It stays as a reference.
+sys.exit("tools/build_models.py is superseded. Use tools/build_vehicles.py and tools/build_people.py.")
+
 OUT = "game/assets/models"
 
 
@@ -320,7 +324,8 @@ def shelter():
 
 
 os.makedirs(OUT, exist_ok=True)
-for build in (bus, minibus, longbus, lambda: car("car_grey", "66727f"), lambda: car("car_blue", "2d62a8"), cone, nisse, snow, coffee, clock, double, shelter, ramp,
+# The buses and the cars come from tools/build_vehicles.py. This script does not write those files.
+for build in (cone, nisse, snow, coffee, clock, double, shelter, ramp,
               lambda: person("person_a", "2d62a8", "d3172e"), lambda: person("person_b", "2f8f5b", "ffd23f"),
               lambda: person("person_c", "b3122a", "2d62a8"), lambda: person("person_d", "e0a030", "6b3fa0")):
     clear()

@@ -1,0 +1,6 @@
+Concrete Wall 008 by Dario Barresi and Charlotte Baglioni, from Poly Haven.
+Source: https://polyhaven.com/a/concrete_wall_008
+Licence: CC0 1.0 Universal (public domain). See https://polyhaven.com/license
+
+Files here are changed copies of the 1K maps: concrete_wall_008_ar.webp holds the diffuse map in RGB and the
+roughness map in alpha. concrete_wall_008_nor.jpg is the OpenGL normal map.

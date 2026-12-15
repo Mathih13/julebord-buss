@@ -1,7 +1,10 @@
 shader_type spatial;
 // City colours come from vertex colours. Walls get a window grid, one row per 3.2 m floor.
 
+#include "res://ground/tunnel_cut.gdshaderinc"
+
 uniform bool windows = true;
+uniform bool terrain = false;
 varying vec3 world_pos;
 
 float hash(vec2 p) {
@@ -13,6 +16,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (terrain && inside_tunnel(UV, UV2.x)) {
+		discard;
+	}
 	// Face normal from screen derivatives: exact flat shading, whatever normals the import produced.
 	vec3 world_normal = normalize(cross(dFdx(world_pos), dFdy(world_pos)));
 	if (dot(world_normal, CAMERA_POSITION_WORLD - world_pos) < 0.0) {

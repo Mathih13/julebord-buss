@@ -1,0 +1,6 @@
+Painted Plaster Wall by Amal Kumar, from Poly Haven.
+Source: https://polyhaven.com/a/painted_plaster_wall
+Licence: CC0 1.0 Universal (public domain). See https://polyhaven.com/license
+
+Files here are changed copies of the 1K maps: painted_plaster_wall_ar.webp holds the diffuse map in RGB and the
+roughness map in alpha. painted_plaster_wall_nor.jpg is the OpenGL normal map.

@@ -12,6 +12,16 @@ window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
 
+[gui]
+
+theme/custom_font="res://assets/third_party/google-fonts/barlow/Barlow-SemiBold.ttf"
+
 [physics]
 
 common/physics_ticks_per_second=60
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=1
+anti_aliasing/quality/screen_space_aa=2
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
