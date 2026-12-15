@@ -543,3 +543,35 @@ static func _stamp(cover: PackedFloat32Array, size: int, at: Vector2, width: flo
 			var a := clampf(width * 0.5 + 0.5 - d, 0.0, 1.0)
 			if a > cover[y * size + x]:
 				cover[y * size + x] = a
+
+
+## A broken granite ledge with loose stones and a drift overlapping the rim.
+## One patch fits in a unit circle. The instance sets its yaw, width and height.
+static func granite(seed_value: int) -> ArrayMesh:
+	var rng := _rng(seed_value)
+	var b := Build.new()
+	for k in 7:
+		var angle := TAU * k / 6 + rng.randf_range(-0.25, 0.25)
+		var centre := Vector3(sin(angle), 0, cos(angle)) * (0.0 if k == 0 else rng.randf_range(0.52, 0.78))
+		var width := 0.7 if k == 0 else rng.randf_range(0.18, 0.34)
+		var height := width * rng.randf_range(0.68, 1.35)
+		var count := rng.randi_range(6, 9)
+		var radii := PackedFloat32Array()
+		var top := PackedFloat32Array()
+		for j in count:
+			radii.append(width * rng.randf_range(0.7, 1.12))
+			top.append(height * (0.8 + 0.18 * sin(angle + TAU * j / count) + rng.randf_range(-0.09, 0.09)))
+		var rock := Color(0.096, 0.12, 0.18, 0.0) * rng.randf_range(0.55, 1.4)
+		var foot := b.ring(centre, radii, _fill(count, -0.65), angle, rock * 0.4, -0.1)
+		for j in count:
+			radii[j] *= rng.randf_range(0.48, 0.91)
+		var lip := b.ring(centre, radii, top, angle, rock, 0.4)
+		b.band(foot, lip, count)
+		var snow := b.ring(centre, radii, top, angle, SNOW_SHADE, 0.3)
+		for j in count:
+			radii[j] *= 0.8
+			top[j] += 0.055
+		var shoulder := b.ring(centre, radii, top, angle, SNOW, 1.0)
+		b.band(snow, shoulder, count)
+		b.fan(b.add(centre + Vector3.UP * (height + 0.065), Vector3.UP, SNOW), shoulder, count)
+	return b.commit()

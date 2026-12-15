@@ -8,7 +8,7 @@ extends Node3D
 ##
 ## Trees are MultiMeshes in a grid. Every tree picks its level from its own distance to the camera
 ## in the shader, and one level dithers into the next, so the cells never pop.
-## The close level (CLOSE_TREES) is off: see the constant.
+## The high preset adds a third level for trees by the road.
 
 const Meshes := preload("res://nature_meshes.gd")
 
@@ -18,15 +18,14 @@ const DATA := "res://data/nature.json"
 const KIT := "res://assets/third_party/kenney/holiday-kit/"
 
 # Levels of detail, in metres from the camera.
-const CLOSE_TREES := false  # The 400 to 950 triangle meshes for the nearest trees. Off: with them the scene
-# has about 7000 MultiMeshes, and Godot 4.7 on Metal crashes above about 6000. See the report.
-const NEAR_END := 46.0  # With CLOSE_TREES: the close mesh ends here.
-const MID_END := 230.0  # The middle mesh (40 to 150 triangles) ends here. Then the far mesh (10 to 14).
+var close_trees := OS.get_cmdline_user_args().has("--quality=high")
+const NEAR_END := 78.0  # With close_trees: the close mesh ends here.
+const MID_END := 230.0  # The middle mesh (40 to 330 triangles) ends here. Then the far mesh (10 to 14).
 const FAR_END := 1150.0  # Trees dissolve here.
 const LOD_FADE := 14.0  # Width of the dither band between two levels.
-const NEAR_CELL := 96.0  # Grid size of the MultiMeshes of each level.
-const MID_CELL := 192.0
-const FAR_CELL := 480.0
+const NEAR_CELL := 180.0  # Larger cells keep the high preset below 6000 MultiMeshes on Metal.  # Grid size of the MultiMeshes of each level.
+const MID_CELL := 215.0
+const FAR_CELL := 540.0
 const PROP_END := 260.0  # Props dissolve here.
 const PROP_CELL := 160.0
 const SKIP_PROPS: Array[String] = []  # Kinds of props to leave out, for example ["fence", "cane"].
@@ -91,6 +90,9 @@ func _ready() -> void:
 	if not (data is Dictionary) or not data.has("trees"):
 		push_warning("nature.gd: %s is missing or broken. Run tools/nature_bake.gd." % DATA)
 		return
+	var groves: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/groves.json"))
+	data.trees.append_array(groves.trees)
+	data.xmas.append_array(groves.xmas)
 	twig_texture = Meshes.twig_texture(7)
 	only = build
 	if "trees" in build or "trees0" in build or "trees1" in build or "trees2" in build:
@@ -99,6 +101,7 @@ func _ready() -> void:
 		_build_lights(data.get("xmas", []), data.get("big", []))
 	if "props" in build:
 		_build_props(data.get("props", {}))
+		_outcrops(groves.rocks)
 
 
 # ---------------------------------------------------------------- trees
@@ -151,7 +154,7 @@ func _bare(parts: Dictionary, wood: Material, twigs: Material) -> ArrayMesh:
 
 func _build_trees(list: Array) -> void:
 	var near_wood := _tree_material(0.0, NEAR_END)
-	var mid_start := NEAR_END if CLOSE_TREES else 0.0
+	var mid_start := NEAR_END if close_trees else 0.0
 	var mid_wood := _tree_material(mid_start, MID_END)
 	var far_wood := _tree_material(MID_END, FAR_END)
 	var near_twigs := _twig_material(0.0, NEAR_END)
@@ -172,9 +175,9 @@ func _build_trees(list: Array) -> void:
 			"bare_b": _bare(bare_b, near_wood, near_twigs),
 		}, NEAR_CELL, NEAR_END, SHADOWS],
 		[{
-			"spruce_tall": _with_material(Meshes.spruce(11, [4, 4, 4, 3, 3], 1), mid_wood),
-			"spruce_a": _with_material(Meshes.spruce(23, [3, 3, 3, 3], 1), mid_wood),
-			"spruce_small": _with_material(Meshes.spruce(37, [3, 3, 3], 1), mid_wood),
+			"spruce_tall": _with_material(Meshes.spruce(11, [6, 5, 6, 5, 5, 4, 4, 3, 3], 1), mid_wood),
+			"spruce_a": _with_material(Meshes.spruce(23, [5, 6, 5, 5, 4, 3, 3], 1), mid_wood),
+			"spruce_small": _with_material(Meshes.spruce(37, [5, 4, 4, 3, 3], 1), mid_wood),
 			"pine_a": _with_material(Meshes.pine(5, 1), mid_wood),
 			"bare_a": _bare(Meshes.bare_tree(3, 1), mid_wood, mid_twigs),
 		}, MID_CELL, MID_END, SHADOWS],
@@ -201,7 +204,7 @@ func _build_trees(list: Array) -> void:
 			shape = "pine_a" if pick < 0.5 else "pine_b"
 		var custom := Color(_hash(x * 0.71, z * 1.93), 1.0 if kind >= 3 else 0.0, 0.0, 0.0)
 		for level in 3:
-			if level == 0 and not CLOSE_TREES:
+			if level == 0 and not close_trees:
 				continue
 			var size: float = levels[level][1]
 			var mesh_name := shape if levels[level][0].has(shape) else shape.get_slice("_", 0) + "_a"
@@ -215,7 +218,7 @@ func _build_trees(list: Array) -> void:
 				lit[key] = []
 			lit[key].append([place, custom])
 	for level in 3:
-		if not ("trees" in only or "trees%d" % level in only) or (level == 0 and not CLOSE_TREES):
+		if not ("trees" in only or "trees%d" % level in only) or (level == 0 and not close_trees):
 			continue
 		var meshes: Dictionary = levels[level][0]
 		var reach: float = levels[level][2] + levels[level][1] * 0.75 + 20.0
@@ -451,3 +454,26 @@ func _build_props(props: Dictionary) -> void:
 		for key in groups:
 			_spawn(meshes[int(key.get_slice("|", 0))], groups[key], reach, SHADOWS)
 		counts[kind] = list.size() / 6
+
+
+func _outcrops(rocks: Array) -> void:
+	var groups := {}
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://shaders/nature_granite.gdshader")
+	material.set_shader_parameter("lod_far", 360.0)
+	material.set_shader_parameter("lod_fade", 42.0)
+	material.set_shader_parameter("stone", preload("res://assets/third_party/polyhaven/rock_face_03/rock_face_03_ar.webp"))
+	var shapes := []
+	for i in 3:
+		shapes.append(_with_material(Meshes.granite(53 + i * 17), material))
+	for i in range(0, rocks.size(), 6):
+		var at := Vector3(rocks[i], rocks[i + 1] - 0.17, rocks[i + 2])
+		var size := Vector3(rocks[i + 4], rocks[i + 5], rocks[i + 4] * 0.74)
+		var axes := Basis(Vector3.UP, rocks[i + 3]) * Basis.from_scale(size)
+		var key := Vector3i(floori(at.x / FAR_CELL), floori(at.z / FAR_CELL), (i / 6) % 3)
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append([Transform3D(axes, at), Color(_hash(at.x, at.z), 0, 0)])
+	part = "granite"
+	for key in groups:
+		_spawn(shapes[key.z], groups[key], 400, SHADOWS)

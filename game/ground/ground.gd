@@ -16,7 +16,7 @@ const SPARKLE_CELL := 0.035  # Metres.
 const SPARKLE_ROUGHNESS := 0.2  # Lower is sharper and brighter.
 const SPARKLE_REACH := 90.0  # Metres.
 const ROCK_COLOUR := Color(0.17, 0.175, 0.19)
-const ROCK_SLOPE := 0.36  # 1 - normal.y where the snow gives way to rock. 0.36 is a slope of 50 degrees.
+const ROCK_SLOPE := 0.215  # 1 - normal.y where the snow gives way to rock. 0.215 is a slope of 38 degrees.
 const ROCK_TILE := 7.0  # Metres per repeat of the rock texture.
 const SHORE_COLOUR := Color(0.30, 0.38, 0.46)
 
