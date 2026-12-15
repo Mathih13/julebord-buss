@@ -22,6 +22,7 @@ func _initialize() -> void:
 	var city: Node3D = load("res://assets/city.glb").instantiate()
 	_spans(city)
 	_fronts(city)
+	preload("street_furniture.gd").new().build(self, JSON.parse_string(FileAccess.get_file_as_string("res://data/route.json")))
 	var scene := Node3D.new()
 	scene.name = "Winter"
 	var mat := ShaderMaterial.new()
@@ -237,11 +238,14 @@ func _fronts(city: Node) -> void:
 				continue
 			_at(base, Basis(right, Vector3.UP, n), 220)
 			var variety := floori(extra[j * 4 + 3] * 1000) + absi(roundi(mid.x + mid.z))
-			_facade(width, size[j].y, info[4 * j] > 0.5, variety, best)
+			var schedule := roundi(info[4 * j + 3])
+			_facade(width, size[j].y, schedule, variety, best)
 
 
-func _facade(width: float, height: float, centre: bool, variant: int, gap: float) -> void:
-	var floors := maxf(1, floor((height + 0.6) / (3.25 if centre else 2.9)))
+func _facade(width: float, height: float, schedule: int, variant: int, gap: float) -> void:
+	var style := schedule % 16
+	var floors := maxf(1, schedule >> 4)
+	var balconies := style == 6 or style == 14
 	var pitch := height / floors
 	var middle := width * 0.5
 	var trim := Color("dfe1ed") if variant % 2 else Color("465771")
@@ -254,7 +258,7 @@ func _facade(width: float, height: float, centre: bool, variant: int, gap: float
 	for level in range(1, mini(6, int(floors))):
 		var y := pitch * level
 		_box(Vector3(middle, y, 0.08), Vector3(width, 0.16, 0.24), trim)
-		if (centre and level == 1) or gap < 5 or width < 6 or (variant + level) % 3 == 0:
+		if not balconies or gap < 5 or width < 6 or (variant + level) % 3 == 0:
 			continue
 		var count := maxi(1, floori(width / 9))
 		for k in count:
@@ -272,7 +276,7 @@ func _facade(width: float, height: float, centre: bool, variant: int, gap: float
 			_box(Vector3(x, y + 1.14, 1.08), Vector3(w, 0.11, 0.18), ICE)
 			if (variant + k + level) % 2 == 0:
 				_box(Vector3(x, y + 1.05, 1.12), Vector3(w, 0.04, 0.06), GOLD, 0.66)
-	if not centre or pitch <= 3 or width < 6.5 or gap < 4.6:
+	if style != 9 or pitch <= 3 or width < 6.5 or gap < 4.6:
 		return
 	var stalls := maxi(1, roundi((width - 1.4) / 6.8))
 	var span := (width - 1.4) / stalls

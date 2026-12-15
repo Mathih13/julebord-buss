@@ -38,6 +38,7 @@ varying vec4 extra;  // metres below the wall top, gable peak position, gable he
 // The random seeds must be bit-identical across an entire facade.
 	// Tiny interpolation errors become black speckles after hashing.
 varying flat vec3 dimensions;
+varying flat int schedule;
 varying flat vec4 flags;  // centre, perimeter, shared wall, colour code
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -59,6 +60,7 @@ void vertex() {
 		}
 	}
 	flags = vec4(CUSTOM1.xyz, code);
+	schedule = int(CUSTOM1.w + 0.5);
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
@@ -142,7 +144,10 @@ void fragment() {
 		float seed = dimensions.z;
 		int code = int(flags.w + 0.5);
 		float centre = flags.x;
-		bool house = centre < 0.5 && flags.y < house_perimeter && eave < house_eave;
+		int style = schedule % 16;
+		bool house = style == 1 || (style == 0 && centre < 0.5 && flags.y < house_perimeter && eave < house_eave);
+		bool ribbons = style == 4 || style == 5 || style == 11 || style == 13;
+		bool hall = style == 7 || style == 8;
 		bool shared = flags.z > 0.5;
 		vec3 r_building = hash32(vec2(seed * 913.7, seed * 371.3 + 1.7));
 		vec3 r_facade = hash32(vec2(seed * 517.3 + len * 3.1, len * 7.7 + 0.3));
@@ -156,7 +161,13 @@ void fragment() {
 		// Wall material.
 		float layer = house ? 2.0 : ((code == 2 || code == 5) ? 0.0 : (code == 4 ? 3.0 : 1.0));
 		vec3 paint = house ? wood_colours[code] : block_colours[code];
-		paint *= 0.9 + 0.2 * r_building.z;
+		if (style != 0) {
+			paint = COLOR.rgb;
+			layer = house ? 2.0 : ((style == 2 || style == 11 || style == 14) ? 0.0 :
+				((style == 3 || style == 9 || style == 12) ? 1.0 : 3.0));
+		} else {
+			paint *= 0.9 + 0.2 * r_building.z;
+		}
 		float tile = layer == 0.0 ? 1.0 : (layer == 1.0 ? 2.3 : (layer == 2.0 ? 2.9 : 3.1));
 		bool lying = house && r_building.x < 0.3;  // Horizontal panel on some houses.
 		vec2 wall_uv = (lying ? vec2(v, u) : vec2(u, -v)) / tile + r_building.xy;
@@ -175,17 +186,28 @@ void fragment() {
 
 		// Floors and bays that fit this facade.
 		float storey = max(1.0, floor((eave + 0.6) / (centre > 0.5 ? floor_height + 0.35 : floor_height)));
+		if (style != 0) {
+			storey = float(schedule / 16);
+		}
 		float storey_h = eave / storey;
 		float storey_i = clamp(floor(v / storey_h), 0.0, storey - 1.0);
 		float y = v - storey_i * storey_h;  // Metres above the floor of this storey.
 		float margin = house ? 0.55 : 0.7;
 		float bay_target = house ? mix(2.7, 3.6, r_building.y) : mix(2.5, 3.3, r_building.y);
+		if (ribbons) {
+			bay_target = style == 5 ? 1.65 : (style == 11 ? 2.35 : 2.0);
+			margin = style == 5 ? 0.17 : 0.42;
+		} else if (hall) {
+			bay_target = style == 8 ? 4.2 : 6.0;
+		} else if (style == 12) {
+			bay_target = 3.6;
+		}
 		float bays = floor((len - 2.0 * margin) / bay_target);
 		float bay_w = max(0.1, (len - 2.0 * margin) / max(bays, 1.0));
 		float bay_x = (u - margin) / bay_w;
 		float bay_i = clamp(floor(bay_x), 0.0, max(bays, 1.0) - 1.0);
 		float x = (bay_x - bay_i - 0.5) * bay_w;  // Metres from the middle of the bay.
-		bool shop = centre > 0.5 && !shared && storey_i == 0.0 && eave > 6.0 && len > 6.5 && storey_h > 3.0;
+		bool shop = (style == 9 || style == 8) && !shared && storey_i == 0.0 && len > 6.5 && storey_h > 3.0;
 		vec3 r_window = hash32(vec2(bay_i + seed * 91.7 + len * 13.1, storey_i * 7.3 + seed * 57.3));
 		vec3 r_room = hash32(vec2(bay_i * 3.7 + seed * 23.1, storey_i * 5.1 + len * 3.3 + 9.0));
 
@@ -195,6 +217,24 @@ void fragment() {
 		float head = sill + (house ? 1.25 : mix(1.3, 1.55, r_building.z));
 		float recess = house ? 0.06 : 0.16;
 		bool door = false;
+		if (ribbons) {
+			half_w = bay_w * 0.5 - (style == 11 ? 0.18 : 0.075);
+			sill = style == 5 ? 0.2 : storey_h * 0.29;
+			head = storey_h * (style == 5 ? 0.94 : 0.79);
+			recess = 0.08;
+			float spandrel = cover(y, sill - 0.08, head + 0.1, px.y);
+			albedo = mix(albedo, vec3(0.055, 0.067, 0.086), spandrel * 0.72);
+		} else if (hall) {
+			float rib = 1.0 - smoothstep(0.01, 0.035 + px.x, abs(fract(u * 3.0) - 0.5));
+			albedo *= 1.0 - 0.23 * rib * detail;
+			sill = storey_h * 0.65;
+			head = storey_h * 0.88;
+			half_w = bay_w * 0.34;
+		} else if (style == 12) {
+			half_w = bay_w * 0.29;
+			sill = 0.65;
+			head = storey_h - 0.55;
+		}
 		if (shop) {
 			half_w = bay_w * 0.5 - 0.28;
 			sill = 0.5;
@@ -207,7 +247,7 @@ void fragment() {
 			sill = house ? 0.3 : 0.05;
 			head = sill + 2.1;
 		}
-		bool opening = bays >= 1.0 && !shared && storey_h > 2.4 && u > margin && u < len - margin && v > 0.0 && v < eave && head < storey_h - 0.2 && half_w > 0.3;
+		bool opening = style != 10 && bays >= 1.0 && !shared && storey_h > 2.4 && u > margin && u < len - margin && v > 0.0 && v < eave && head < storey_h - 0.2 && half_w > 0.3;
 		// One small window in the gable, under the ridge.
 		if (v >= eave && extra.y >= 0.0 && !shared) {
 			float gable_half = max(min(extra.y, len - extra.y), 0.5);
@@ -244,7 +284,7 @@ void fragment() {
 			albedo = mix(albedo, trim_colour, trim);
 			roughness = mix(roughness, 0.5, trim);
 			normal_ts = mix(normal_ts, vec3(0.0, 0.0, 1.0), trim);
-		} else if (opening && !shop) {
+		} else if (opening && !shop && !ribbons && !hall) {
 			// Moulded surrounds, darker under the lintel.
 			float casing = cover(x, -half_w - 0.13, half_w + 0.13, px.x) * cover(y, sill - 0.15, head + 0.16, px.y);
 			albedo = mix(albedo, trim_colour * (0.56 + 0.27 * r_building.y), casing * (1.0 - far));
@@ -308,6 +348,9 @@ void fragment() {
 				reveal = snow_colour * 0.9;
 			}
 			float lit_share = shop ? 0.97 : (house ? lit_homes : lit_blocks * (0.3 + 1.4 * r_building.y));
+			if (ribbons || hall) {
+				lit_share = shop ? 0.92 : (hall ? 0.18 : 0.43);
+			}
 			float lit = step(r_window.z, lit_share);
 			vec3 lamp = mix(lamp_warm, lamp_cool, shop ? 0.24 : r_room.y * 0.65);
 			float energy = (shop ? shop_energy : window_energy) * (0.55 + 0.6 * r_room.z);

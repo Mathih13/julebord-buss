@@ -14,6 +14,7 @@ extends RefCounted
 ##   CUSTOM0  x = metres below the wall top, y = position of the gable peak along the facade (-1: no gable),
 ##            z = peak height above the eave, w = building seed 0..1
 ##   CUSTOM1  x = 1 in the city centre, y = perimeter of the building, z = 1 for a wall shared with a neighbour
+##            w = 16 * storeys + facade type (tools/facades.py), zero for distant buildings
 ## Buildings, per roof vertex:
 ##   UV       x = 0, y = metres above the eave
 ##   UV2      x = ridge height above the eave
@@ -25,7 +26,7 @@ extends RefCounted
 ##   UV       x = metres along the wall, y = metres above the wall foot
 ##   UV2      x = metres below the wall top
 
-const VERSION := 6
+const VERSION := 7
 const ROOF := Color(0.90, 0.93, 0.97)  # tools/build_city.py
 const WALLS := [Color(0.93, 0.91, 0.86), Color(0.90, 0.87, 0.80), Color(0.72, 0.36, 0.28), Color(0.80, 0.68, 0.48),
 	Color(0.62, 0.66, 0.70), Color(0.56, 0.27, 0.22), Color(0.95, 0.94, 0.92)]
@@ -55,9 +56,8 @@ static func is_baked(city: Node) -> bool:
 
 static func bake_city(city: Node, route: Dictionary) -> void:
 	var path := _route_path(route)
-	var landmark := StandardMaterial3D.new()
-	landmark.vertex_color_use_as_albedo = true
-	landmark.roughness = 0.78
+	var landmark := ShaderMaterial.new()
+	landmark.shader = preload("res://ground/ground_landmark.gdshader")
 	var grounds: Array[MeshInstance3D] = []
 	var roads: Array[MeshInstance3D] = []
 	for node in city.find_children("*", "MeshInstance3D", true, false):
@@ -168,6 +168,8 @@ static func bake_buildings(mesh: ArrayMesh, path: Dictionary) -> ArrayMesh:
 	var q_top_b := PackedFloat32Array()
 	var q_normal := PackedVector3Array()
 	var q_colour := PackedInt32Array()
+	var schedule := PackedInt32Array()
+	schedule.resize(count / 3)
 	var tri_quad := PackedInt32Array()
 	tri_quad.resize(count / 3)
 	var roof_at := {}  # Vector3 -> first roof triangle at this corner
@@ -178,7 +180,10 @@ static func bake_buildings(mesh: ArrayMesh, path: Dictionary) -> ArrayMesh:
 		var b := verts[t * 3 + 1]
 		var c := verts[t * 3 + 2]
 		var n := (c - a).cross(b - a).normalized()
-		var is_roof := _colour_id(colours[t * 3]) < 0
+		var paint := colours[t * 3]
+		var encoded := roundi(paint.a * 255.0)
+		schedule[t] = encoded if encoded < 255 else 0
+		var is_roof := schedule[t] == 0 and _colour_id(paint) < 0
 		tri_quad[t] = -1
 		roof_parent[t] = t
 		for k in 3:
@@ -236,7 +241,7 @@ static func bake_buildings(mesh: ArrayMesh, path: Dictionary) -> ArrayMesh:
 			q_top_a.append(-INF)
 			q_top_b.append(-INF)
 			q_normal.append(n)
-			q_colour.append(_colour_id(colours[t * 3]))
+			q_colour.append(_colour_id(paint) if schedule[t] == 0 else 8 + paint.to_rgba32() % 8388607)
 		tri_quad[t] = q
 		for k in 3:
 			var corner := verts[t * 3 + k]
@@ -396,6 +401,7 @@ static func bake_buildings(mesh: ArrayMesh, path: Dictionary) -> ArrayMesh:
 			custom1[i * 4] = in_centre[building]
 			custom1[i * 4 + 1] = perimeter[building]
 			custom1[i * 4 + 2] = q_shared[q]
+			custom1[i * 4 + 3] = schedule[t]
 
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
