@@ -5,7 +5,7 @@ The city uses metres east and north of the Entur origin. Godot uses east, height
 - Map geometry and tags © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/). Geofabrik Norway extract. The crossing table and derived map data are available under ODbL 1.0.
 - Road links © [Statens vegvesen, Nasjonal vegdatabank](https://dataut.vegvesen.no/dataset/nasjonal-vegdatabank), [NLOD](https://data.norge.no/nlod/en/2.0). The [NVDB read API](https://nvdbapiles.atlas.vegvesen.no/) provides 3D line strings and road types. The game reprojects and smooths those profiles and adjusts them for clearance. The resulting geometry is our interpretation.
 - Terrain and surface © [Kartverket](https://hoydedata.no/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The build samples 1 m DTM and DOM, cuts openings, simplifies the terrain, estimates roof shapes and positions trees.
-- M1 and stops from [Entur](https://developer.entur.org/), [NLOD 2.0](https://data.norge.no/nlod/en/2.0). The build resamples the horizontal route at 10 m and adds height.
+- M1 and stops from [Entur](https://developer.entur.org/), [NLOD 2.0](https://data.norge.no/nlod/en/2.0). The build resamples the horizontal route at 10 m and adds height. At Strømsdalen it smooths two samples where the route doubles back inside the stop bay. The surveyed stop position is unchanged.
 - The [Varoddbrua project description](https://www.vegvesen.no/nn/vegprosjekt/fullfort/varoddbrua/nyhetsarkiv/tar-byggingen-av-ny-varoddbru-lang-tid/) gives the main span and number of water piers. Pier positions and girder depth are approximate.
 
 ## Reading the audit

@@ -782,6 +782,22 @@ while item_at < route.length - 120:
         n += 1
     item_at += ITEM_SPACING
 
+# The Entur line doubles back 8 m at the Strømsdalen bay. This makes the
+# nearest curve offset skip past the stop before boarding can finish.
+# Keep the full pavement and surveyed stop, easing only the two points
+# of the driving line that reverse direction inside the bay.
+driving_path = [[round(float(x), 1), round(float(-y), 1)] for x, y in zip(px, py)]
+for stop in stops:
+    if stop["stop_id"] != "NSR:Quay:41212":
+        continue
+    i = round(stop["along_m"] / PATH_STEP)
+    points = np.asarray(driving_path[i - 1 : i + 3])
+    if np.dot(points[1] - points[0], points[2] - points[1]) < 0:
+        driving_path[i : i + 2] = [
+            [round((a + 2 * b + c) / 4, 1) for a, b, c in zip(*driving_path[j - 1 : j + 2])]
+            for j in (i, i + 1)
+        ]
+
 json.dump(
     {
         "credits": "© OpenStreetMap contributors (ODbL). Rutedata: Entur (NLOD). Vegnett: Statens vegvesen NVDB (NLOD). Høydedata: Kartverket (CC BY 4.0).",
@@ -797,7 +813,7 @@ json.dump(
             }
             for s in stops
         ],
-        "path": [[round(float(x), 1), round(float(-y), 1)] for x, y in zip(px, py)],
+        "path": driving_path,
         "heights": [round(float(h), 2) for h in heights],
         "tunnels": [[s[0], s[1]] for s in spans if s[2] == "tunnel"],
         "map_lines": map_lines,
