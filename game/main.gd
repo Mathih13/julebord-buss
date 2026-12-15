@@ -890,6 +890,12 @@ func _move_camera(weight: float) -> void:
 	var at := bus.global_position
 	camera_y = lerpf(camera_y, at.y + height, clampf(weight * 2.0, 0.0, 1.0))
 	camera.position = Vector3(at.x, camera_y, at.z) - camera_heading * back
+	# An overpass or a bank can come between the bus and the camera. Move in front of it.
+	var eye := at + Vector3.UP * 1.8
+	var sight := PhysicsRayQueryParameters3D.create(eye, camera.position, Bus.GROUND_LAYER | Bus.DECK_LAYER | Bus.ROAD_LAYER | 1, [bus.get_rid()])
+	var block := get_world_3d().direct_space_state.intersect_ray(sight)
+	if block:
+		camera.position = eye.lerp(block["position"], 0.88)
 	var jolt := Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * shake
 	var ahead := CAMERA_LOOK + pull * 8.0
 	camera.look_at(at + camera_heading * ahead + Vector3.UP * CAMERA_AIM + jolt, Vector3.UP)

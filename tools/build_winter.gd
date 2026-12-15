@@ -9,6 +9,9 @@ const GOLD := Color("ffbf5a")
 const TEAL := Color("39f6ed")
 const LAMPS := [Color("ff486b"), Color("36defa"), Color("42ffad")]
 const CELL := 160.0
+const TUBE := 18.0  # TUNNEL_WIDTH and DECK_WIDTH in build_city.py. Only the M1 uses these widths.
+const DECK := 13.0
+const SPACING := 9.5
 
 var kit := preload("res://sky.gd").new()
 var batches := {}
@@ -17,7 +20,7 @@ var frame := Transform3D.IDENTITY
 
 func _initialize() -> void:
 	var city: Node3D = load("res://assets/city.glb").instantiate()
-	_spans(city.find_child("span_deck*", true, false).mesh)
+	_spans(city)
 	_fronts(city)
 	var scene := Node3D.new()
 	scene.name = "Winter"
@@ -72,28 +75,62 @@ func _star(p: Vector3, radius: float) -> void:
 	kit._star(tool, [], frame * p, frame.basis.x, frame.basis.z, radius)
 
 
-func _spans(deck: ArrayMesh) -> void:
-	# build_city.py writes each quad as L0 R1 R0, L0 L1 R1 after Godot import.
-	var arrays := deck.surface_get_arrays(0)
-	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var ids: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	var tunnel := -1
-	var span: Array[Transform3D] = []
-	for i in range(0, ids.size(), 6):
-		var left := v[ids[i]]
-		var right := v[ids[i + 2]]
-		var side := (right - left).normalized()
-		var axes := Basis(side, Vector3.UP, side.cross(Vector3.UP))
-		span.append(Transform3D(axes, (left + right) * 0.5))
-		if i + 6 < ids.size() and v[ids[i + 4]].distance_to(v[ids[i + 6]]) < 0.1:
-			continue
-		span.append(Transform3D(axes, (v[ids[i + 4]] + v[ids[i + 1]]) * 0.5))
-		if left.distance_to(right) > 16:
-			tunnel += 1
-			_tunnel(span, LAMPS[tunnel % LAMPS.size()])
-		else:
-			_bridge(span)
-		span.clear()
+## build_city.py writes each deck quad as L0 R1 R0, L0 L1 R1 after Godot import, and cuts the decks into map
+## chunks. Join the pieces again, so a tunnel has portals only at its real ends. Other roads stay plain.
+func _spans(city: Node) -> void:
+	var tubes: Array = []
+	var bridges: Array = []
+	for node in city.find_children("span_deck*", "MeshInstance3D", true, false):
+		var arrays: Array = node.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var ids: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i in range(0, ids.size(), 6):
+			var left := v[ids[i]]
+			var right := v[ids[i + 2]]
+			var width := left.distance_to(right)
+			var list: Array = tubes if absf(width - TUBE) < 0.15 else bridges if absf(width - DECK) < 0.15 else []
+			var side := (right - left).normalized()
+			var axes := Basis(side, Vector3.UP, side.cross(Vector3.UP))
+			list.append([Transform3D(axes, (left + right) * 0.5), Transform3D(axes, (v[ids[i + 4]] + v[ids[i + 1]]) * 0.5)])
+	var route: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/route.json"))
+	var start := Vector3(route.path[0][0], route.heights[0], route.path[0][1])
+	var number := 0
+	for span in _join(tubes, start):
+		_tunnel(span, LAMPS[number % LAMPS.size()])
+		number += 1
+	for span in _join(bridges, start):
+		_bridge(span)
+	print("winter: ", number, " tunnels")
+
+
+## Chains quads whose ends meet, then keeps a frame every SPACING metres.
+func _join(quads: Array, start: Vector3) -> Array:
+	var chains: Array = []
+	while not quads.is_empty():
+		var chain: Array = quads.pop_back()
+		var grown := true
+		while grown:
+			grown = false
+			for i in quads.size():
+				if quads[i][0].origin.distance_to(chain[-1].origin) < 0.3:
+					chain.append(quads[i][1])
+				elif quads[i][1].origin.distance_to(chain[0].origin) < 0.3:
+					chain.push_front(quads[i][0])
+				else:
+					continue
+				quads.remove_at(i)
+				grown = true
+				break
+		var span: Array[Transform3D] = [chain[0]]
+		for frame_at in chain.slice(1, -1):
+			if frame_at.origin.distance_to(span[-1].origin) >= SPACING and frame_at.origin.distance_to(chain[-1].origin) > SPACING * 0.5:
+				span.append(frame_at)
+		span.append(chain[-1])
+		chains.append(span)
+	chains.sort_custom(func(a, b): return a[0].origin.distance_to(start) < b[0].origin.distance_to(start))
+	for span in chains:
+		print("  span ", snappedf(span[0].origin.distance_to(span[-1].origin), 1), " m, ", span.size(), " frames, at ", span[0].origin.round())
+	return chains
 
 
 func _tunnel(span: Array[Transform3D], colour: Color) -> void:
@@ -135,13 +172,8 @@ func _tunnel(span: Array[Transform3D], colour: Color) -> void:
 
 func _bridge(span: Array[Transform3D]) -> void:
 	var steps := span.size() - 1
-	var towers := [roundi(steps * 0.22), roundi(steps * 0.78)]
 	for i in span.size():
 		_at(span[i].origin, span[i].basis, 850)
-		if steps >= 34 and i in towers:
-			_box(Vector3(0, 14.0, 0), Vector3(15.5, 1.25, 1.0), STEEL)
-			_box(Vector3(0, 14.68, 0), Vector3(15.6, 0.15, 1.16), ICE)
-			_star(Vector3(0, 12.1, 0), 1.62)
 		for side in [-1.0, 1.0]:
 			var x: float = 6.67 * side
 			if i < steps:
@@ -151,15 +183,6 @@ func _bridge(span: Array[Transform3D]) -> void:
 					_bar(p, end * p, 0.13, 0.13, ICE if y > 1.5 else TEAL, 0.12 if y > 1.5 else 0.63)
 			_box(Vector3(x, 1.34, 0), Vector3(0.17, 1.08, 0.18), STEEL)
 			_box(Vector3(x, 1.95, 0), Vector3(0.21, 0.26, 0.22), GOLD, 1.4)
-			if steps < 34 or i not in towers:
-				continue
-			_box(Vector3(x, 8.0, 0), Vector3(1.1, 20, 1.5), STEEL)
-			_box(Vector3(x, 9.7, 0), Vector3(0.22, 16.9, 1.6), TEAL, 0.9)
-			_box(Vector3(x, 18.18, 0), Vector3(1.15, 0.38, 1.6), ICE, 1.0)
-			for direction in [-1, 1]:
-				for cable in range(2, mini(16, towers[0]), 2):
-					var target := frame.affine_inverse() * span[i + direction * cable]
-					_bar(Vector3(x, 14.4 + cable * 2.7 / towers[0], 0), target * Vector3(x, 1.1, 0), 0.083, 0.083, GOLD, 0.52)
 
 
 # Facade coordinates come from the importer. Work in each facade's own metric

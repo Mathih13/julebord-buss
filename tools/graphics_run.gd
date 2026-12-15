@@ -77,8 +77,7 @@ func _initialize() -> void:
 
 
 func finish() -> void:
-	for player in game.audio.values():
-		player.stop()
+	game.audio.shutdown()
 	game.queue_free()
 	await create_timer(0.1).timeout
 	quit()
