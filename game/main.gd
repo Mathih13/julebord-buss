@@ -19,18 +19,39 @@ const CAMERA_BACK := 10.0
 const CAMERA_LOOK := 7.0
 const CAMERA_AIM := 1.6
 const LINES := {
-	"waiting": ["Her! HER!", "Endelig!", "Stopp da!", "Du er 40 min forsinket!", "Har du plass til en ski?", "Vi har stått her siden august!"],
-	"thanks": ["Takk, sjåfør!", "God jul!", "Var det her jeg skulle?", "Pent kjørt!", "Har du vekslepenger?"],
-	"missed": ["Hei! Du kjørte forbi!", "Jeg skulle av der!", "Bussen stopper ikke?!", "Sjåfør! SJÅFØR!"],
-	"crash": ["Kaffen min!", "Har du lappen?!", "Mamma!", "Hvor er setebeltet?!", "Jeg vil av!", "Det var vel ikke en kjegle?"],
-	"air": ["BUSSEN FLYR!", "Vi letter!", "Står dette i rutetabellen?!", "AAAAAAA!", "Jeg ser huset mitt!"],
-	"slide": ["Wiiiii!", "Er dette ekspressbussen?", "Hold dere fast!", "Hvem lærte deg å kjøre?!"],
-	"pass": ["God jul! Ta vare på rekka!", "Gyldig for én smell!"],
-	"saved": ["Det gikk på julekortet!", "Den spanderer vi!"],
-	"express": ["Alle dører, folkens!", "Her går det unna!"],
-	"sled": ["Skal grana også til byen?", "Juletre med egen spark!"],
-	"luggage": ["Den skulle til Kjevik!", "Hvem pakket hele huset?!"],
+	"waiting": ["Her! HER!", "Æ har klippekort!", "Stopp da!", "Har du plass til ei ribbe?", "Æ har stått her siden fellesferien!"],
+	"thanks": ["Takk, sjåfør!", "God jul!", "Takk ska du ha!", "Pent kjørt!", "Har du veksel på en tusenlapp?"],
+	"missed": ["Æ trykte på knappen!", "Der sto jo mamma!", "Det lyste STOPP!", "Sjåfør! SJÅFØR!"],
+	"crash": ["Å i sava, kaffen!", "Der røyk gløggen!", "Nå ringte alle stoppknappene!", "Hvem satte den der?!"],
+	"air": ["Kjevik, M1 ber om landing!", "Æ kan se danskebåden!", "Æ sa slipp mæ av, ikkje ta av!"],
+	"slide": ["Nå går M1 på tvers!", "Å i sava!", "Hold på riskremen!", "Sideveis teller vel som omkjøring?"],
+	"pass": ["Ett klipp, én smell!", "Gjelder det helt te Senteret?", "Æ har julekort med overgang!"],
+	"saved": ["Det gikk på julekortet!", "Den tok vi på overgang!"],
+	"express": ["Alle dører, folkens!", "Trekk bakover te nissen!", "Æ rakk to busser på én billett!"],
+	"sled": ["Den grana skal på Torvet!"],
+	"luggage": ["Æ sjekka den inn i Vågsbygd!"],
 	"late": ["Nå ble jeg kvalm ...", "For sent, sjåfør!"],
+}
+# On the road the key is the upcoming stop. A passenger left behind still
+# speaks for their own stop, even when the destination display has moved on.
+const STOP_LINES := {
+	"Vågsbygd senter": {"waiting": "Går denne te byen?"},
+	"Trekanten": {"waiting": "Tar du Trekanten på to hjul?"},
+	"Hannevika": {"missed": "Æ vinka, ikkje haika!"},
+	"Kolsdalen": {"waiting": "Overgang te danskebåden?"},
+	"Rådhuset": {"express": "Hurtigbehandling på Rådhuset!",
+		"waiting": "Æ har vedtak på sitteplass!", "missed": "Da blir det kommunestyresak!"},
+	"Kvadraturen videregående skole": {"waiting": "Får æ fravær hvis du bommer?", "missed": "Kan du skrive melding til læreren?"},
+	"Lund Torv": {"air": "Å i sava, vi hopper over Otra!", "missed": "Æ sa Lund, ikkje London!"},
+	"Oddemarka": {"luggage": "Den landa på Lund Torv!"},
+	"Universitetet": {"sled": "Har grana studentbevis?", "pass": "Julekort med studierabatt!",
+		"waiting": "Gir dette studiepoeng?", "missed": "Der strøyk æ i bussbytte!"},
+	"Vige": {"waiting": "Hold på lua over brua!"},
+	"Rona": {"air": "Vi kunne jo brukt Varoddbrua!", "sled": "Egen fil for spark på brua?"},
+	"Timeneskrysset": {"luggage": "Direktefly te Kjevik!", "air": "Er det her vi lander på Kjevik?"},
+	"Barstølveien nedre": {"waiting": "Æ skal bare ha én ting!"},
+	"Sørlandssenteret vest": {"waiting": "Parkerte æ i øst eller vest?", "missed": "Da går æ fra øst. Til påske."},
+	"Sørlandssenteret øst": {"waiting": "Bilen står i vest!"},
 }
 const GOLD := Color("ffd23f")
 
@@ -551,18 +572,22 @@ func _on_drift_ended(seconds: float, cancelled: bool) -> void:
 
 
 ## Shows the next line of a kind in a comic bubble over a node.
-func _say(kind: String, target: Node3D, seconds := 2.2) -> void:
+func _say(kind: String, target: Node3D, seconds := 2.2, stop_name := "") -> void:
 	audio.passenger(kind)
 	var lines: Array = LINES[kind]
-	var next: int = said.get(kind, 0)
-	said[kind] = next + 1
+	var local: Dictionary = STOP_LINES.get(stop_name if stop_name != "" else _next_stop().name, {})
+	var words: String = local.get(kind, "")
+	if words.is_empty():
+		var next: int = said.get(kind, 0)
+		words = lines[next % lines.size()]
+		said[kind] = next + 1
 	for bubble in bubbles.duplicate():  # One speaker, one bubble.
 		if bubble["target"] == target:
 			bubbles.erase(bubble)
 			bubble["label"].queue_free()
 	if bubbles.size() >= MAX_BUBBLES:
 		bubbles.pop_front()["label"].queue_free()
-	var label: Control = hud["view"].say(lines[next % lines.size()])
+	var label: Control = hud["view"].say(words)
 	bubbles.append({"label": label, "target": target, "left": seconds, "height": 5.5 if target == bus else 3.2})
 
 
@@ -609,10 +634,10 @@ func _check_stops(dt: float) -> void:
 		var distance: float = bus.global_position.distance_to(stop["pos"])
 		if distance < 75.0 and not stop.get("greeted", false) and not stop["people"].is_empty():
 			stop["greeted"] = true
-			_say("waiting", stop["people"][0]["node"], 2.6)
+			_say("waiting", stop["people"][0]["node"], 2.6, stop.name)
 		if offset_now > stop["along"] + 20.0 and not stop.get("missed", false):
 			stop["missed"] = true
-			_say("missed", bus)
+			_say("missed", bus, 2.2, stop.name)
 		var inside := distance < STOP_RADIUS and absf(bus.global_position.y - stop["pos"].y) < 4.0
 		if inside and i == stops.size() - 1:
 			_finish()

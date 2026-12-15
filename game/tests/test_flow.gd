@@ -53,6 +53,7 @@ func _initialize() -> void:
 	assert(main.bubbles.size() <= main.MAX_BUBBLES)
 	scored = main.rules.score
 
+	_local_lines(main)
 	_course(main)
 	scored = main.rules.score
 
@@ -233,3 +234,24 @@ func _course(game: Node) -> void:
 	game.offset_now = 0
 	course.tick()
 	assert(bus.slow_factor == 1)
+
+
+func _local_lines(game: Node) -> void:
+	for place in game.STOP_LINES:
+		assert(game.stops.any(func(stop): return stop.name == place), place)
+		for kind in game.STOP_LINES[place]:
+			assert(game.LINES.has(kind), kind)
+	var old_offset: float = game.offset_now
+	var city_hall: Dictionary = game.stops.filter(func(stop): return stop.name == "Rådhuset")[0]
+	game.offset_now = city_hall.along + 25
+	assert(game._next_stop().name != city_hall.name)
+	game._check_stops(0)
+	assert(game.bubbles.back().label.words.text == "Da blir det kommunestyresak!")
+	var bridge: Dictionary = game.items.filter(func(it): return it.kind == "ramp" and it.along > 10000)[0]
+	game.offset_now = bridge.along
+	game._say("air", game.bus)
+	assert(game.bubbles.back().label.words.text == "Vi kunne jo brukt Varoddbrua!")
+	game.offset_now = old_offset
+	game._say("air", game.bus)
+	assert(game.bubbles.back().label.words.text == game.LINES.air[0], "local jokes keep the generic lines in order")
+	game._clear_bubbles()
