@@ -31,7 +31,6 @@ const LINES := {
 	"late": ["Nå ble jeg kvalm ...", "For sent, sjåfør!"],
 }
 const GOLD := Color("ffd23f")
-const SOUNDS := ["bell", "crash", "cone", "nisse", "powerup", "beep", "go", "horn"]
 
 var rules := Rules.new()
 var state := State.NAME
@@ -55,7 +54,7 @@ var sparks: GPUParticles3D
 var bus: Bus
 var camera: Camera3D
 var hud := {}
-var audio := {}
+var audio := preload("res://audio/sound.gd").new()
 var autopilot := OS.get_cmdline_user_args().has("--autopilot")
 var shot_dir := ""
 var selected_vehicle := 0
@@ -79,7 +78,7 @@ func _ready() -> void:
 	_setup_input()
 	_build_world()
 	_build_course()
-	_build_audio()
+	add_child(audio)  # SOUND module: vehicles, music, announcements and mix.
 	_build_hud()
 	_show_name_entry()
 	if autopilot:
@@ -305,28 +304,6 @@ func _item_node(kind: String, pos: Vector3, offset: float) -> Node3D:
 	return node
 
 
-func _build_audio() -> void:
-	for sound in SOUNDS:
-		var player := AudioStreamPlayer.new()
-		player.stream = load("res://assets/sounds/%s.wav" % sound)
-		add_child(player)
-		audio[sound] = player
-	audio["engine"] = _loop("engine", -9.0)
-	audio["music"] = _loop("music", -15.0)
-	audio["music"].play()
-
-
-func _loop(sound: String, volume: float) -> AudioStreamPlayer:
-	var stream: AudioStreamWAV = load("res://assets/sounds/%s.wav" % sound).duplicate()
-	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_end = int(stream.get_length() * stream.mix_rate)
-	var player := AudioStreamPlayer.new()
-	player.stream = stream
-	player.volume_db = volume
-	add_child(player)
-	return player
-
-
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -399,7 +376,6 @@ func _start_round(name_of_team: String) -> void:
 	state = State.COUNTDOWN
 	countdown = 0.0 if autopilot else 3.0
 	last_beep = 4
-	audio["engine"].play()
 
 
 func _reset_course() -> void:
@@ -460,7 +436,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if state == State.PLAY and event.physical_keycode == KEY_H:
-		audio["horn"].play()
+		audio.cue("horn")
 	if event.physical_keycode == KEY_F11:
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -478,12 +454,12 @@ func _recover() -> void:
 	ahead.y = at.y  # The bus body stays level. Only the model tilts.
 	bus.look_at_from_position(at, ahead, Vector3.UP)
 	bus.settle()
+	audio.cue("recover")
 	_flash("Tilbake på veien")
 
 
 ## Leaves the run without saving a score.
 func _abort_round() -> void:
-	audio["engine"].stop()
 	hud["hint"].text = ""
 	hud["hold"].visible = false
 	hud["turbo"].visible = false
@@ -501,13 +477,13 @@ func _physics_process(dt: float) -> void:
 			hud["flash"].modulate.a = 1.0
 			if whole != last_beep and countdown > 0.0:
 				last_beep = whole
-				audio["beep"].play()
+				audio.cue("beep")
 			if countdown <= 0.0:
 				state = State.PLAY
-				audio["go"].play()
+				audio.cue("go")
 		State.PLAY:
 			_play(dt)
-	audio["engine"].pitch_scale = (0.8 + absf(bus.speed) / Bus.BOOST_SPEED * 1.7) * bus.vehicle["pitch"]
+	audio.tick(dt)
 	shake = maxf(shake - dt * 3.0, 0.0)
 	if state == State.SELECT:
 		_showcase_camera()
@@ -536,7 +512,7 @@ func _play(dt: float) -> void:
 	var whole := ceili(rules.time_left)
 	if whole <= 5 and whole != last_beep and whole > 0:
 		last_beep = whole
-		audio["beep"].play()
+		audio.cue("beep")
 	if shot_dir != "" and Engine.get_physics_frames() % 600 == 0:
 		get_viewport().get_texture().get_image().save_png("%s/%d.png" % [shot_dir, Engine.get_physics_frames()])
 	if rules.is_over():
@@ -567,7 +543,7 @@ func _on_drift_ended(seconds: float, cancelled: bool) -> void:
 	if result["level"] == 0:
 		return
 	bus.boost_left = maxf(bus.boost_left, result["boost"])
-	audio["powerup"].play()
+	audio.turbo(result, lined_up)
 	var text: String = TURBO_NAMES[result["level"]]
 	if result["points"] > 0:
 		text += "  +%d" % result["points"]
@@ -582,6 +558,7 @@ func _on_drift_ended(seconds: float, cancelled: bool) -> void:
 
 ## Shows the next line of a kind in a comic bubble over a node.
 func _say(kind: String, target: Node3D, seconds := 2.2) -> void:
+	audio.passenger(kind)
 	var lines: Array = LINES[kind]
 	var next: int = said.get(kind, 0)
 	said[kind] = next + 1
@@ -654,7 +631,7 @@ func _serve(index: int) -> void:
 	var stop: Dictionary = stops[index]
 	var gained := rules.serve_stop(stop["count"])
 	_flash("%s  +%d  (x%d)" % [stop["name"], gained, rules.streak], GOLD)
-	audio["bell"].play()
+	audio.board(stop["count"])
 	bus.squash()
 	_pop(stop["pos"] + Vector3.UP * 3.0)
 	for i in stop["people"].size():
@@ -677,7 +654,7 @@ func _finish() -> void:
 	report["finished"] = true
 	report["seconds"] = Rules.ROUND_SECONDS - rules.time_left
 	_flash("Endestasjon!  +%d" % rules.finish(), GOLD)
-	audio["bell"].play()
+	audio.cue("bell")
 
 
 func _check_items(dt: float) -> void:
@@ -717,7 +694,7 @@ func _touch(item: Dictionary) -> void:
 		"ramp":
 			if not bus.airborne and bus.speed > 6.0:
 				bus.launch()
-				audio["powerup"].play()
+				audio.cue("ramp")
 				_say("air", bus)
 		"car":
 			item["active"] = false
@@ -728,7 +705,7 @@ func _touch(item: Dictionary) -> void:
 		"cone":
 			var cost := rules.cone()
 			_flash("Kjegle!  -%d" % cost if cost > 0 else "Kjegle!", Color("ff9a3d"))
-			audio["cone"].play()
+			audio.cue("cone")
 			bus.speed *= 0.8
 			item["active"] = false
 			item["respawn"] = 0.0
@@ -737,7 +714,7 @@ func _touch(item: Dictionary) -> void:
 			var lost := rules.crash(Rules.NISSE_PENALTY)
 			if rules.crash_cooldown == Rules.CRASH_COOLDOWN:
 				_flash("HO HO HO!  -%d" % lost if lost > 0 else "HO HO HO!", Color("ff5a5a"))
-				audio["nisse"].play()
+				audio.cue("nisse")
 				bus.speed *= 0.7
 				shake = 0.6
 				_say("crash", bus)
@@ -747,17 +724,17 @@ func _touch(item: Dictionary) -> void:
 		"coffee":
 			bus.boost_left = BOOST_SECONDS
 			_flash("Kaffe! Turbo", Color("ffc27a"))
-			audio["powerup"].play()
+			audio.cue(item["kind"])
 			_take(item, POWERUP_RESPAWN_SECONDS)
 		"clock":
 			rules.time_left += Rules.CLOCK_BONUS
 			_flash("+%d sekunder" % Rules.CLOCK_BONUS, Color("6fe39b"))
-			audio["powerup"].play()
+			audio.cue(item["kind"])
 			_take(item, POWERUP_RESPAWN_SECONDS)
 		"double":
 			rules.double_left = Rules.DOUBLE_SECONDS
 			_flash("Dobbel poeng!", GOLD)
-			audio["powerup"].play()
+			audio.cue(item["kind"])
 			_take(item, POWERUP_RESPAWN_SECONDS)
 
 
@@ -771,8 +748,8 @@ func _take(item: Dictionary, respawn: float) -> void:
 ## A car always flies. It only costs the driver when the bus is not ramming.
 func _hit_car(node: Node3D, what: String) -> void:
 	_launch(node)
+	audio.car(node, bus.rams_cars())
 	if bus.rams_cars():
-		audio["cone"].play()
 		_pop(node.position + Vector3.UP * 2.0)
 		return
 	_on_hit_wall(what)
@@ -796,7 +773,7 @@ func _on_landed(seconds: float) -> void:
 	bus.squash(0.32)
 	shake = 0.4
 	_pop(bus.global_position + Vector3.UP)
-	audio["cone"].play()
+	audio.cue("land")
 
 
 ## Sends a cone flying from the front of the bus.
@@ -836,7 +813,8 @@ func _on_hit_wall(what := "vegg") -> void:
 	var lost := rules.crash()
 	if rules.crash_cooldown == Rules.CRASH_COOLDOWN:
 		_flash("Krasj!  -%d" % lost if lost > 0 else "Krasj!", Color("ff5a5a"))
-		audio["crash"].play()
+		if what == "vegg":
+			audio.cue("crash")
 		shake = 0.8
 		bus.squash(0.3)
 		_pop(bus.global_position + Vector3.UP * 2.0)
@@ -848,8 +826,7 @@ func _end_round() -> void:
 	state = State.RESULTS
 	bus.throttle = 0.0
 	bus.steer = 0.0
-	audio["engine"].stop()
-	audio["horn"].play()
+	audio.results()
 	hud["hint"].text = ""
 	hud["hold"].visible = false
 	hud["turbo"].visible = false
