@@ -268,6 +268,14 @@ func _in_stop_zone(s: float, side: float, out: float, edge: float) -> bool:
 
 
 func _prop(kind: String, at: Vector3, yaw: float, scale: float, variant: int, radius: float) -> void:
+	# A set-piece offset or bend can move the final position into a stop.
+	# Test the rounded coordinates that are actually written to the game.
+	var near := _nearest(snappedf(at.x, 0.01), snappedf(at.z, 0.01))
+	if not near.is_empty() and absf(centres[near[0]].y - at.y) < 6.0:
+		var edge: float = edge_right[near[0]] if near[1] > 0.0 else edge_left[near[0]]
+		if _in_stop_zone(near[0] * STEP, signf(near[1]), absf(near[1]), maxf(edge, 0.0)):
+			_no("prop in stop zone")
+			return
 	if not props.has(kind):
 		props[kind] = PackedFloat32Array()
 	props[kind].append_array(PackedFloat32Array([at.x, at.y, at.z, yaw, scale, variant]))
@@ -751,7 +759,7 @@ func _big_tree(wish: Vector3, height: float) -> void:
 	var found := false
 	var at := wish
 	# Search outward from the wished spot for a place with room.
-	for ring in 14:
+	for ring in 22:
 		for k in maxi(ring * 6, 1):
 			var angle := TAU * k / maxf(ring * 6.0, 1.0)
 			var x := wish.x + cos(angle) * ring * 2.5

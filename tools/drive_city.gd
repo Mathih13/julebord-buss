@@ -9,6 +9,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	await physics_frame
 	main.rules.time_left = 650
+	main.tree_exiting.connect(_summary.bind(main))
 	var last := 0.0
 	var stuck := 0
 	while not main.report["finished"]:
@@ -22,3 +23,13 @@ func _initialize() -> void:
 				push_error("Stuck at %f m" % last)
 				quit(1)
 				return
+
+
+# The normal report derives its timestamps from a 300 second clock.
+# Read elapsed simulation time directly, including time earned during play.
+func _summary(main: Node) -> void:
+	print("Endurance elapsed ", snappedf(main.round_clock, 0.1), " s")
+	if not OS.get_cmdline_user_args().has("--nonstop"):
+		for i in range(main.stops.size() - 1):
+			if main.stops[i].restock <= 0:
+				print("Unserved ", main.stops[i].name)

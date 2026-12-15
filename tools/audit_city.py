@@ -82,6 +82,43 @@ def survey_way(w, p):
     return np.interp(w.line.project(p), w.s, w.ref)
 
 
+def sight_lines(scene, data):
+    """Find candidate viewpoints along M1, without weather, vegetation or moving objects."""
+    fixed = scene_mesh(scene, ("buildings", "ground", "span_walls", "span_deck", "roads", "landmark"))
+    tree = RayMeshIntersector(fixed, scale_to_box=False)
+    path = np.array(data["path"])
+    origin = np.column_stack([path[:, 0], np.array(data["heights"]) + 4.5, path[:, 1]])
+    heading = levels.directions(path)
+    for name, mesh in scene.geometry.items():
+        if not name.startswith("landmark"):
+            continue
+        vertices = mesh.vertices[mesh.vertices[:, 1] > np.percentile(mesh.vertices[:, 1], 40)]
+        targets = vertices[:: max(1, len(vertices) // 100)]
+        distance = np.linalg.norm(origin - mesh.centroid, axis=1)
+        near = np.where(distance < 900)[0]
+        if not len(near) or not len(targets):
+            continue
+        eye = np.repeat(origin[near], len(targets), axis=0)
+        ray = np.tile(targets, (len(near), 1)) - eye
+        length = np.linalg.norm(ray, axis=1)
+        bearing = (np.repeat(heading[near], len(targets), axis=0) * ray[:, [0, 2]]).sum(axis=1)
+        _, idx, hit = tree.intersects_id(eye, ray, return_locations=True, multiple_hits=False)
+        depth = np.full(len(length), np.inf)
+        depth[idx] = np.linalg.norm(hit - eye[idx], axis=1)
+        seen = (depth >= length - 0.6) & (bearing > 0.64 * length)
+        count = seen.reshape(len(near), -1).sum(axis=1)
+        if count.max() >= 3:
+            print(
+                name,
+                "best M1 sample",
+                10 * near[count.argmax()],
+                "closest view",
+                round(distance[near[count >= 3]].min()),
+            )
+        else:
+            print(name, "no clear forward view")
+
+
 def audit_crossings(scene, road, checks, out, laser):
     xz = np.array([(p.x, -p.y) for _, p, h, l in checks])
     dtm = laser.ground(xz[:, 0], -xz[:, 1])
@@ -93,6 +130,8 @@ def audit_crossings(scene, road, checks, out, laser):
     roof = rays(scene_mesh(scene, ("span_walls", "ground", "roads", "span_deck")), xz, base + 0.2, 1)
     groups = []
     errors = []
+    close = []
+    clearances = {True: [], False: []}
     laser_errors = []
     with (out / "crossings.csv").open("w") as f:
         writer = csv.writer(f, lineterminator="\n")
@@ -117,11 +156,15 @@ def audit_crossings(scene, road, checks, out, laser):
                 if l.kind == "ground" and np.isfinite(g):
                     laser_errors.append(abs(b - g))
                 errors.append([abs(t - ref_h), abs(b - ref_l), abs((t - b) - (ref_h - ref_l))])
-                status = (
-                    "separate"
-                    if t - b > 2.5 and clearance >= (2 if l.foot or l.tags["highway"] == "pedestrian" else 3.5)
-                    else "review"
-                )
+                foot = l.foot or l.tags["highway"] == "pedestrian"
+                clearances[foot].append(clearance)
+                # Select on the references alone, before comparing with the mesh.
+                # A low distance + heading cost on both ways also excludes
+                # missing paths that matched a parallel street across the block.
+                costs = [np.interp(w.line.project(p), w.s, w.cost) for w in (h, l)]
+                if max(costs) <= 3 and ref_h - ref_l >= (2 if foot else 3.5):
+                    close.append(errors[-1])
+                status = "separate" if t - b > 2.5 and clearance >= (2 if foot else 3.5) else "review"
             row = [
                 group + 1,
                 round(s),
@@ -145,6 +188,11 @@ def audit_crossings(scene, road, checks, out, laser):
         np.percentile(errors, [50, 95, 100], axis=0).round(2),
     )
     print("ground crossings vs DTM", np.percentile(laser_errors, [50, 95, 100]).round(2))
+    if close:
+        print(len(close), "close, ordered NVDB pairs", np.percentile(close, [50, 95, 100], axis=0).round(2))
+    for foot, values in clearances.items():
+        if values:
+            print(len(values), "path" if foot else "motor", "minimum free height", round(min(values), 2))
     return groups
 
 
@@ -237,6 +285,7 @@ def main():
     survey = levels.Survey(ROUTE["origin"])
     data = json.load(open("game/data/route.json"))
     audit_route(scene, road, data, survey, laser)
+    sight_lines(scene, data)
     ways = levels.ways_in(OSM, line_of, route, ROAD_WIDTH, MAP_WIDTH)
     checks = levels.crossings(ways, route, MAP_WIDTH)
     along = np.arange(len(data["path"])) * 10.0

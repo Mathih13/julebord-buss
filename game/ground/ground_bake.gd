@@ -25,7 +25,7 @@ extends RefCounted
 ##   UV       x = metres along the wall, y = metres above the wall foot
 ##   UV2      x = metres below the wall top
 
-const VERSION := 5
+const VERSION := 6
 const ROOF := Color(0.90, 0.93, 0.97)  # tools/build_city.py
 const WALLS := [Color(0.93, 0.91, 0.86), Color(0.90, 0.87, 0.80), Color(0.72, 0.36, 0.28), Color(0.80, 0.68, 0.48),
 	Color(0.62, 0.66, 0.70), Color(0.56, 0.27, 0.22), Color(0.95, 0.94, 0.92)]
@@ -55,6 +55,9 @@ static func is_baked(city: Node) -> bool:
 
 static func bake_city(city: Node, route: Dictionary) -> void:
 	var path := _route_path(route)
+	var landmark := StandardMaterial3D.new()
+	landmark.vertex_color_use_as_albedo = true
+	landmark.roughness = 0.78
 	var grounds: Array[MeshInstance3D] = []
 	var roads: Array[MeshInstance3D] = []
 	for node in city.find_children("*", "MeshInstance3D", true, false):
@@ -62,6 +65,9 @@ static func bake_city(city: Node, route: Dictionary) -> void:
 		var label := String(mesh.name)
 		if label.begins_with("buildings"):
 			mesh.mesh = bake_buildings(mesh.mesh, path)
+		elif label.begins_with("landmark"):
+			mesh.material_override = landmark
+			mesh.visibility_range_end = 1200.0
 		elif label.begins_with("ground"):
 			grounds.append(mesh)
 		elif label.begins_with("roads") or label.begins_with("span_deck"):
