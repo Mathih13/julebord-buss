@@ -1,2 +1,4 @@
 data/elevation/
 data/kristiansand.osm.json
+data/nvdb.json.gz
+__pycache__/

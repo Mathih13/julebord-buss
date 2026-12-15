@@ -25,7 +25,7 @@ extends RefCounted
 ##   UV       x = metres along the wall, y = metres above the wall foot
 ##   UV2      x = metres below the wall top
 
-const VERSION := 4
+const VERSION := 6
 const ROOF := Color(0.90, 0.93, 0.97)  # tools/build_city.py
 const WALLS := [Color(0.93, 0.91, 0.86), Color(0.90, 0.87, 0.80), Color(0.72, 0.36, 0.28), Color(0.80, 0.68, 0.48),
 	Color(0.62, 0.66, 0.70), Color(0.56, 0.27, 0.22), Color(0.95, 0.94, 0.92)]
@@ -43,7 +43,7 @@ const BANK_PIECE := 10.0  # Longest piece of bank in metres. Longer pieces would
 const BANK_CHUNK := 250.0  # Metres per bank mesh, so far banks can be skipped.
 const BANK_LOW := 0.2  # Height factor of the bank at a bus stop.
 const STOP_CLEAR := 16.0  # Metres around a stop where the bank is low.
-const SPAN_HALF := 13.5  # build_city.py cuts the road away this far either side of a tunnel or bridge.
+const SPAN_HALF := 13.5  # Reach of the snowbank exclusion at a span end.
 const CUSTOM_FLAGS := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) \
 	| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
 
@@ -55,6 +55,9 @@ static func is_baked(city: Node) -> bool:
 
 static func bake_city(city: Node, route: Dictionary) -> void:
 	var path := _route_path(route)
+	var landmark := StandardMaterial3D.new()
+	landmark.vertex_color_use_as_albedo = true
+	landmark.roughness = 0.78
 	var grounds: Array[MeshInstance3D] = []
 	var roads: Array[MeshInstance3D] = []
 	for node in city.find_children("*", "MeshInstance3D", true, false):
@@ -62,10 +65,16 @@ static func bake_city(city: Node, route: Dictionary) -> void:
 		var label := String(mesh.name)
 		if label.begins_with("buildings"):
 			mesh.mesh = bake_buildings(mesh.mesh, path)
+		elif label.begins_with("landmark"):
+			mesh.material_override = landmark
+			mesh.visibility_range_end = 1200.0
 		elif label.begins_with("ground"):
 			grounds.append(mesh)
 		elif label.begins_with("roads") or label.begins_with("span_deck"):
 			roads.append(mesh)
+			if label.begins_with("roads"):
+				mesh.visibility_range_end = 1050.0
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif label.begins_with("span_walls"):
 			mesh.mesh = bake_span_walls(mesh.mesh)
 	bake_edges(city, route)  # Before the roads get new meshes: it reads the same triangles.
@@ -97,7 +106,7 @@ static func _route_path(route: Dictionary) -> Dictionary:
 	for i in points.size():
 		if along[i] >= CENTRE_FROM and along[i] <= CENTRE_TO:
 			centre.append(points[i])
-	return {"points": points, "along": along, "grid": grid, "centre": centre}
+	return {"points": points, "along": along, "grid": grid, "centre": centre, "heights": route["heights"]}
 
 
 static func _colour_id(c: Color) -> int:
@@ -501,11 +510,15 @@ static func _route_coordinates(verts: PackedVector3Array, index: PackedInt32Arra
 			var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
 			var d := p.distance_squared_to(a + ab * t)
 			if d < best:
+				var heights: Array = path["heights"]
+				if absf(verts[i].y - lerpf(heights[segment], heights[segment + 1], t)) > 2.5:
+					continue  # Crossing road on another level.
 				best = d
 				# World z is south, so "right of travel" is the direction rotated clockwise seen from above.
 				var side := signf(ab.x * (p.y - a.y) - ab.y * (p.x - a.x))
 				uv[i] = Vector2(side * sqrt(d), lerpf(along[segment], along[segment + 1], t))
 	# A triangle whose corners sit on different parts of the route has no meaning across it.
+	var invalid := PackedInt32Array()
 	for t in index.size() / 3:
 		var a := uv[index[t * 3]]
 		var b := uv[index[t * 3 + 1]]
@@ -513,7 +526,10 @@ static func _route_coordinates(verts: PackedVector3Array, index: PackedInt32Arra
 		var reach := maxf(absf(a.y - b.y), maxf(absf(b.y - c.y), absf(a.y - c.y)))
 		if a.x > 900.0 or b.x > 900.0 or c.x > 900.0 or reach > 40.0:
 			for k in 3:
-				uv[index[t * 3 + k]] = Vector2(999.0, uv[index[t * 3 + k]].y)
+				invalid.append(index[t * 3 + k])
+	# Shared vertices must not propagate rejection into the next triangle.
+	for i in invalid:
+		uv[i] = Vector2(999.0, uv[i].y)
 	return uv
 
 
@@ -556,7 +572,7 @@ static func bake_edges(city: Node, route: Dictionary) -> void:
 				near[Vector2i(floori(p.x / 64.0) + gx, floori(p.y / 64.0) + gy)] = true
 	var spans: Array = []  # Route metres of every tunnel and bridge: the road is cut there.
 	for node in city.find_children("span_deck*", "MeshInstance3D", true, false):
-		spans = _span_ranges(node.mesh, path)
+		spans.append_array(_span_ranges(node.mesh, path))
 	var stops := PackedVector2Array()
 	for stop in route["stops"]:
 		stops.append(Vector2(stop["x"], stop["z"]))
@@ -601,7 +617,7 @@ static func bake_edges(city: Node, route: Dictionary) -> void:
 		var middle := Vector2((a.x + b.x) * 0.5, (a.z + b.z) * 0.5)
 		if not near.has(Vector2i(floori(middle.x / 64.0), floori(middle.y / 64.0))):
 			continue
-		if _on_span_cut(middle, path, spans):
+		if _on_span_cut((a + b) * 0.5, path, spans):
 			continue
 		var along := Vector2(b.x - a.x, b.z - a.z)
 		var out := Vector2(-along.y, along.x).normalized()
@@ -757,8 +773,8 @@ static func _span_ranges(deck: ArrayMesh, path: Dictionary) -> Array:
 
 
 ## True for an edge where build_city.py cut the road for a bridge or a tunnel. That is not the side of a road.
-static func _on_span_cut(point: Vector2, path: Dictionary, spans: Array) -> bool:
-	var uv := _route_coordinates(PackedVector3Array([Vector3(point.x, 0.0, point.y)]), PackedInt32Array(), path)[0]
+static func _on_span_cut(point: Vector3, path: Dictionary, spans: Array) -> bool:
+	var uv := _route_coordinates(PackedVector3Array([point]), PackedInt32Array(), path)[0]
 	if uv.x > 900.0 or absf(uv.x) > SPAN_HALF + 0.6:
 		return false
 	for span in spans:
