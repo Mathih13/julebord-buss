@@ -12,6 +12,9 @@ func _initialize() -> void:
 	await physics_frame
 	var sound: Node = game.audio
 	assert(sound.active)
+	for clip in ["pass", "express", "warning", "luggage", "sled"]:
+		sound.cue(clip)
+		assert(sound.effects.any(func(player): return player.playing and player.stream == sound.clips[clip]))
 	for stop in game.stops:
 		assert(sound.clips.has(sound.station_names[stop.name]), stop.name)
 	for clip in ["menu", "drive", "hurry", "city", "wind", "crowd"]:

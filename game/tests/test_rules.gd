@@ -31,9 +31,14 @@ func _init() -> void:
 	seats.passenger_value = 1.5
 	assert(seats.serve_stop(4) == 60, "more seats pay more per passenger")
 
+	var doors := Rules.new()
+	doors.double_left = 5
+	assert(doors.serve_stop(4, true) == 2 * (40 + Rules.PRECISE_STOP))
+	assert(doors.serve_stop(4, true) == 2 * (80 + Rules.PRECISE_STOP), "reliability only multiplies fares")
+
 	var f := Rules.new()
-	f.time_left = 12.5
-	assert(f.finish() == 13 * Rules.FINISH_POINTS_PER_SECOND and f.score == 260 and f.is_over(), "finish pays for time left")
+	f.time_left = 2.5
+	assert(f.finish() == 3 * Rules.FINISH_POINTS_PER_SECOND and f.score == 60 and f.is_over(), "finish pays for time left")
 
 	var s := Rules.new()
 	assert(s.turbo(0.3, true) == {"level": 0, "points": 0, "boost": 0.0} and s.turbo_chain == 0, "a short drift pays nothing")
@@ -51,7 +56,36 @@ func _init() -> void:
 	s.crash()
 	assert(s.turbo_chain == 0, "a crash breaks the chain")
 	var air_before := s.score
-	assert(s.air(1.5) == 180 and s.score == air_before + 180, "air time pays")
+	assert(s.air(1.5) == 112 and s.score == air_before + 112, "air time pays")
+
+	assert(seats.serve_stop(4) == 100, "capacity boosts the fare, not the driver's reliability bonus")
+	for vehicle in Bus.VEHICLES:
+		var run := Rules.new()
+		run.passenger_value = vehicle.passengers
+		run.streak = 2
+		var good := run.serve_stop(5)
+		run.double_left = Rules.DOUBLE_SECONDS
+		run.turbo_chain = Rules.MAX_TURBO_CHAIN
+		assert(run.turbo(9, true).points == 120 and good > 120)
+		assert(run.air(8) == 120 and run.finish() == 120, "even with double, stunts and the finish stay below a good stop")
+
+	var card := Rules.new()
+	card.serve_stop(8)
+	card.turbo(1, true)
+	card.pass_left = Rules.PASS_SECONDS
+	assert(card.crash(Rules.NISSE_PENALTY) == 0 and card.crashes == 1)
+	assert(card.score == 100 and card.pass_left == 0 and card.streak == 1 and card.turbo_chain == 1)
+	card.tick(Rules.CRASH_COOLDOWN)
+	assert(card.crash() == 50 and card.streak == 0, "the card only covers one crash")
+	assert(card.sled() == Rules.SLED_PENALTY)
+	card.pass_left = Rules.PASS_SECONDS
+	card.express_left = Rules.EXPRESS_SECONDS
+	card.double_left = Rules.DOUBLE_SECONDS
+	card.tick(24)
+	assert(card.pass_left == 0 and card.express_left == 0 and card.double_left == 0, "all effects expire")
+	card.express_left = Rules.EXPRESS_SECONDS
+	card.serve_stop(4)
+	assert(card.express_left == 0, "express is good for one stop")
 
 	var list := Rules.add_high_score([], "Rød", 100)
 	list = Rules.add_high_score(list, "Blå", 300)

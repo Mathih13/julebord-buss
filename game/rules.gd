@@ -3,13 +3,20 @@ extends RefCounted
 ## Score, clock and high score rules. No nodes here, so tests/test_rules.gd can run them headless.
 
 const ROUND_SECONDS := 300.0
+const PRECISE_STOP := 60
 const POINTS_PER_PASSENGER := 10
 const MAX_STREAK := 5
 const CRASH_PENALTY := 50
 const NISSE_PENALTY := 100
+const SLED_PENALTY := 20
 const CONE_PENALTY := 10
 const CRASH_COOLDOWN := 1.0  # One scrape along a wall counts as one crash.
 const CLOCK_BONUS := 5.0
+const PASS_SECONDS := 24.0
+const EXPRESS_SECONDS := 10.0
+const EXPRESS_SPEED := 16.0
+const EXPRESS_HOLD := 0.25
+const STUNT_LIMIT := 120
 const DOUBLE_SECONDS := 10.0
 const MAX_HIGH_SCORES := 10
 const FINISH_POINTS_PER_SECOND := 20
@@ -18,13 +25,15 @@ const TURBO_POINTS := [0, 5, 10, 20]  # The best drift (x3, lined up) pays 120. 
 const TURBO_BOOST := [0.0, 0.7, 1.2, 1.8]  # Seconds of boost for each turbo level.
 const MAX_TURBO_CHAIN := 3
 const TURBO_POINT_GAP := 6.0  # Seconds between paid turbos, so weaving down a straight earns nothing. The boost always works.
-const AIR_POINTS_PER_SECOND := 120
+const AIR_POINTS_PER_SECOND := 75
 
 var score := 0
 var streak := 0
 var passengers := 0
 var crashes := 0
 var time_left := ROUND_SECONDS
+var pass_left := 0.0
+var express_left := 0.0
 var double_left := 0.0
 var crash_cooldown := 0.0
 var turbo_chain := 0  # Turbos in a row without a crash.
@@ -34,6 +43,8 @@ var passenger_value := 1.0  # Vehicles with more seats earn more per passenger.
 
 func tick(dt: float) -> void:
 	time_left = maxf(time_left - dt, 0.0)
+	pass_left = maxf(pass_left - dt, 0.0)
+	express_left = maxf(express_left - dt, 0.0)
 	double_left = maxf(double_left - dt, 0.0)
 	crash_cooldown = maxf(crash_cooldown - dt, 0.0)
 	turbo_wait = maxf(turbo_wait - dt, 0.0)
@@ -44,10 +55,15 @@ func is_over() -> bool:
 
 
 ## A clean stop grows the streak, and the streak multiplies the points.
-func serve_stop(count: int) -> int:
+func serve_stop(count: int, precise := false) -> int:
 	streak = mini(streak + 1, MAX_STREAK)
 	passengers += count
-	var gained := int(count * POINTS_PER_PASSENGER * passenger_value) * streak * (2 if double_left > 0.0 else 1)
+	# Seat capacity sets the fare. The reliability bonus belongs to the driver.
+	var fare := int(count * POINTS_PER_PASSENGER * passenger_value)
+	if precise:
+		fare += PRECISE_STOP
+	var gained := (fare + count * POINTS_PER_PASSENGER * (streak - 1)) * (2 if double_left > 0.0 else 1)
+	express_left = 0.0
 	score += gained
 	return gained
 
@@ -58,9 +74,16 @@ func crash(penalty := CRASH_PENALTY) -> int:
 		return 0
 	crash_cooldown = CRASH_COOLDOWN
 	crashes += 1
+	if pass_left > 0.0:
+		pass_left = 0.0
+		return 0
 	streak = 0
 	turbo_chain = 0
 	return _lose(penalty)
+
+
+func sled() -> int:
+	return _lose(SLED_PENALTY)
 
 
 func cone() -> int:
@@ -87,20 +110,19 @@ func turbo(seconds: float, lined_up: bool) -> Dictionary:
 	turbo_chain = mini(turbo_chain + 1, MAX_TURBO_CHAIN)
 	var points: int = TURBO_POINTS[level] * turbo_chain
 	points *= 2 if lined_up else 1
-	points *= 2 if double_left > 0.0 else 1
 	score += points
 	return {"level": level, "points": points, "boost": TURBO_BOOST[level]}
 
 
 func air(seconds: float) -> int:
-	var points := int(seconds * AIR_POINTS_PER_SECOND) * (2 if double_left > 0.0 else 1)
+	var points := mini(STUNT_LIMIT, int(seconds * AIR_POINTS_PER_SECOND))
 	score += points
 	return points
 
 
 ## Reaching the end of the line turns the seconds left into points.
 func finish() -> int:
-	var bonus := ceili(time_left) * FINISH_POINTS_PER_SECOND
+	var bonus := mini(STUNT_LIMIT, ceili(time_left) * FINISH_POINTS_PER_SECOND)
 	score += bonus
 	time_left = 0.0
 	return bonus
