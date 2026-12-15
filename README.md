@@ -70,3 +70,21 @@ The city and route are built from open data:
 - **Map data** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/). Extracted from a [Geofabrik](https://download.geofabrik.de/) export by `tools/extract_osm.py`.
 - **Elevation data** © [Kartverket](https://www.kartverket.no/) ([hoydedata.no](https://hoydedata.no/)), available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Downloaded by `tools/fetch_elevation.py`.
 - **Route and stop data** from [Entur](https://developer.entur.org/) (national GTFS feed), available under the [Norwegian Licence for Open Government Data (NLOD) 2.0](https://data.norge.no/nlod/en/2.0). Extracted by `tools/extract_route.py`.
+- **3D road network** © [Statens vegvesen, Nasjonal vegdatabank](https://dataut.vegvesen.no/dataset/nasjonal-vegdatabank) (NLOD). The build matches road segments to NVDB heights, fits junctions together and checks bridges and tunnels independently of the terrain.
+
+### Rebuilding Kristiansand
+
+Keep the input route in `data/m1_route.json`. From the repository root, run these steps in order. The first three commands create local caches. Use the same input snapshots for identical results.
+
+```sh
+uv run --script tools/extract_osm.py norway-latest.osm.pbf
+uv run --script tools/fetch_elevation.py
+uv run --script tools/fetch_nvdb.py
+uv run --script tools/build_city.py
+uv run --script tools/audit_city.py --out /tmp/city-audit
+godot --headless --path game --import
+godot --headless --path game --script ../tools/sky_roadside.gd
+godot --headless --path game --script ../tools/nature_bake.gd
+```
+
+The audit raycasts the exported mesh at one-metre intervals on three driving lines and at mapped crossings. Pass `--before /path/to/old.glb` to produce orthographic comparisons with the previous city and the laser surface. See [city data and verification notes](credits/CITY.md).

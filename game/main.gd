@@ -632,7 +632,7 @@ func _check_stops(dt: float) -> void:
 		if offset_now > stop["along"] + 20.0 and not stop.get("missed", false):
 			stop["missed"] = true
 			_say("missed", bus)
-		var inside := distance < STOP_RADIUS
+		var inside := distance < STOP_RADIUS and absf(bus.global_position.y - stop["pos"].y) < 4.0
 		if inside and i == stops.size() - 1:
 			_finish()
 			return

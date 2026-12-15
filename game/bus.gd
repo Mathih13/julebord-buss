@@ -42,7 +42,7 @@ const RAMP_LIFT := 0.32  # Upward speed from a ramp, as a share of road speed.
 const RAMP_MIN_LIFT := 7.0
 const AIR_TURN := 0.5
 const GROUND_LAYER := 2  # Terrain.
-const DECK_LAYER := 4  # Bridges and tunnel floors. Checked first, so a hill above a tunnel is ignored.
+const DECK_LAYER := 4  # Bridges and tunnel floors. Shares the road ray at crossings.
 const ROAD_LAYER := 8
 const STEP_UP := 2.5  # Metres a ray starts above the bus. Must stay below the rock over a tunnel.
 const STEP_DOWN := 12.0
@@ -168,7 +168,9 @@ func _surface(at: Vector3, near_y: float, fallback: float, centre := false) -> f
 	var space := get_world_3d().direct_space_state
 	var from := Vector3(at.x, near_y + STEP_UP, at.z)
 	var to := Vector3(at.x, near_y - STEP_DOWN, at.z)
-	for layer in [DECK_LAYER, ROAD_LAYER, GROUND_LAYER]:
+	# One ray through both surfaces selects the upper street when a tunnel
+	# lies inside STEP_DOWN. From below, STEP_UP keeps the ray inside the bore.
+	for layer in [DECK_LAYER | ROAD_LAYER, GROUND_LAYER]:
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, layer))
 		if hit:
 			if centre:
