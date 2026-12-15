@@ -65,9 +65,13 @@ Notes:
 - The nature bake checks final prop positions against stop zones. Run `godot --headless --path game --script ../tools/nature_bake.gd -- --verify` to check the saved positions.
 - `tools/build_models.py` is superseded and stops with a message. `person_a.glb` to `person_d.glb` are not used.
 
+## Jokes
+
+Passengers speak in text bubbles only. The lines are in `game/chatter/jokes.json`, and the game reads the file at start. Add a text, or a list of texts for a conversation. `stops` holds jokes for one stop, `places` holds jokes for a stretch of the route in metres, and `chat` is the small talk between stops.
+
 ## Sound
 
-The SOUND module in `game/audio/` handles music, effects, 3D traffic and passengers, stop announcements and the mix. Set `ENABLED` in `game/audio/sound.gd` to `false` or run `godot --path game -- --sound-off` to skip the module. It uses the camera's tunnel transition and looks up announcements by the stop names from the route.
+The SOUND module in `game/audio/` handles music, effects, 3D traffic and passengers, stop announcements and the mix. Set `ENABLED` in `game/audio/sound.gd` to `false` or run `godot --path game -- --sound-off` to skip the module. The only voice is the announcement of the next stop. Passengers speak in text bubbles. The module uses the camera's tunnel transition and looks up announcements by the stop names from the route.
 
 **F2** cycles all sound and **F3** cycles music through 100%, 70%, 40%, 15% and off. The game shows both levels and remembers them in `user://sound.cfg`. On keyboards with media keys, hold Fn if needed.
 

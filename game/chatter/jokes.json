@@ -1,0 +1,395 @@
+{
+  "stops": {
+    "Vågsbygd senter": {
+      "waiting": ["Siste buss? Det sa du i fjor også!", "Går denne te byen?"]
+    },
+    "Lumberkrysset": {
+      "waiting": ["Lumber? Er det her tømmeret tar bussen?"]
+    },
+    "Trekanten": {
+      "waiting": ["Trekanten? Vi er jo sju stykker!", "Tar du Trekanten på to hjul?"]
+    },
+    "Hannevika": {
+      "waiting": ["Jeg har stått i kø her siden 1998!"],
+      "missed": ["Æ vinka, ikkje haika!"]
+    },
+    "Kolsdalen": {
+      "waiting": ["Er dette køen til danskebåten?", "Overgang te danskebåden?"]
+    },
+    "Henrik Wergelands gate": {
+      "waiting": ["Wergeland rakk tre dikt mens vi venta!"]
+    },
+    "Rådhuset": {
+      "waiting": ["Ventetiden er sendt på høring!", "Æ har vedtak på sitteplass!"],
+      "express": ["Hurtigbehandling på Rådhuset!"],
+      "missed": ["Da blir det kommunestyresak!"]
+    },
+    "Kvadraturen videregående skole": {
+      "waiting": ["Si til læreren at det var bussen!", "Får æ fravær hvis du bommer?"],
+      "missed": ["Kan du skrive melding til læreren?"]
+    },
+    "Lund Torv": {
+      "waiting": ["Jeg kom for torvet. Hvor er torvet?"],
+      "air": ["Å i sava, vi hopper over Otra!"],
+      "missed": ["Æ sa Lund, ikkje London!"]
+    },
+    "Østerveien": {
+      "waiting": ["Østerveien? Jeg ser ingen østers!"]
+    },
+    "Oddemarka": {
+      "waiting": ["Odde? Mark? Jeg ser bare snø!"],
+      "luggage": ["Den landa på Lund Torv!"]
+    },
+    "Universitetet": {
+      "waiting": ["Jeg skriver master om forsinkelser!", "Gir dette studiepoeng?"],
+      "sled": ["Har grana studentbevis?"],
+      "pass": ["Julekort med studierabatt!"],
+      "missed": ["Der strøyk æ i bussbytte!"]
+    },
+    "Prestebekken": {
+      "waiting": ["Presten tok taxi!"]
+    },
+    "Bjørndalssletta": {
+      "waiting": ["Sett bjørn. Ikke sett buss."]
+    },
+    "Vollevannet": {
+      "waiting": ["Er det badetemperatur i dag?"]
+    },
+    "Vige": {
+      "waiting": ["Vike? Nei, Vige! Men du kan vike også!", "Hold på lua over brua!"]
+    },
+    "Rona": {
+      "waiting": ["Rona? Det hadde jeg i 2020!"],
+      "air": ["Vi kunne jo brukt Varoddbrua!"],
+      "sled": ["Egen fil for spark på brua?"]
+    },
+    "Strømsdalen": {
+      "waiting": ["Skru av lyset! Vet du hva strømmen koster?"]
+    },
+    "Håneskrysset fv. 401": {
+      "waiting": ["Fv. 401! Et navn med sjel."]
+    },
+    "Timeneskrysset": {
+      "waiting": ["Timene går på Timenes!"],
+      "luggage": ["Direktefly te Kjevik!"],
+      "air": ["Er det her vi lander på Kjevik?"]
+    },
+    "Barstølveien nedre": {
+      "waiting": ["Barstol? Ja takk, nedre hylle!", "Æ skal bare ha én ting!"]
+    },
+    "Skibåsen": {
+      "waiting": ["Endelig et stopp for skiene mine!"]
+    },
+    "Sørlandstunet": {
+      "waiting": ["Kan du slippe oss av ved ribba?"]
+    },
+    "Sørlandssenteret vest": {
+      "waiting": ["Jeg skulle bare ha ett telys!", "Parkerte æ i øst eller vest?"],
+      "missed": ["Da går æ fra øst. Til påske."]
+    },
+    "Sørlandssenteret øst": {
+      "waiting": ["Flott! Når går siste buss hjem?", "Bilen står i vest!"]
+    }
+  },
+  "places": [
+    {"from": 5400, "to": 5550, "lines": ["Lundsbroa! Hold pusten og slipset!"]},
+    {"from": 8300, "to": 8500, "lines": [["Er vi halvveis?", "Vi er halvveis forsinket."]]},
+    {"from": 10460, "to": 11000, "lines": [["Er dette Danmark?", "Det er Varoddbrua, Kåre."], "Ikke se ned! Ikke du heller, sjåfør!", ["Hvem tok med fiskestang?", "Det er en selfiestang."]]},
+    {"from": 15900, "to": 16050, "lines": ["Jeg lukter kjøttboller!"]}
+  ],
+  "waiting": [
+    "Her! HER!",
+    "Endelig!",
+    "Du er 40 min forsinket!",
+    "Har du plass til en ski?",
+    "Vi har stått her siden august!",
+    "Er det du som er julenissen?",
+    "Jeg har gått fra ribba for dette!",
+    "Appen sa «nå» for en time siden!",
+    "Jeg ringte etter taxi. Er du taxi?",
+    "Tærne mine er på etterskudd!",
+    "Har du ladekabel?",
+    "Kom igjen, kebaben blir kald!",
+    "Er det gratis med stygg genser?",
+    "Vi er ti stykker og ett partytelt!",
+    "Jeg mistet en votte i november!",
+    "Brems! BREMS! Den til venstre!",
+    "Jeg skal bare til neste stopp!",
+    "Kan grana stå i midtgangen?",
+    "Snømannen sto først i køen!",
+    "Jeg har kortet i den andre jakka!",
+    "Æ har klippekort!",
+    "Stopp da!",
+    "Har du plass til ei ribbe?",
+    "Æ har stått her siden fellesferien!"
+  ],
+  "thanks": [
+    "Takk, sjåfør!",
+    "God jul!",
+    "Var det her jeg skulle?",
+    "Har du vekslepenger?",
+    "Er det ledig ved varmeovnen?",
+    "Ett skoleskirenn, takk!",
+    "Hvem har satt seg i pinnekjøttet?",
+    "Tar dere gavekort på pinnekjøtt?",
+    "Jeg sitter ikke ved siden av Kåre!",
+    "Er setet vått, eller er det meg?",
+    "Dørene klemte julestrømpa mi!",
+    "Én voksen og tre pepperkaker!",
+    "Takk ska du ha!",
+    "Pent kjørt!",
+    "Har du veksel på en tusenlapp?"
+  ],
+  "perfect": [
+    "Pent kjørt!",
+    "Rett i blinken!",
+    "Sjåføren kan jo parkere!",
+    "Fotoboksen vil ha autograf!",
+    "Millimeterpresisjon! Hvem er du?!",
+    "Dette går rett i julebrevet!",
+    "Nå gråter taxinæringen!",
+    "Denne lukeparkeringen går på YouTube!",
+    "Ti av ti! Terningkast tretten!",
+    "Så rett at jeg ble rørt!",
+    "Jeg skal klappe når vi lander!"
+  ],
+  "missed": [
+    "Hei! Du kjørte forbi!",
+    "Jeg skulle av der!",
+    "Bussen stopper ikke?!",
+    "Sjåfør! SJÅFØR!",
+    "Svigermor sto der!",
+    ["Der sto kona!", "Kjør videre."],
+    "Da går jeg av i fart!",
+    "Jeg trykket på STOPP i Vågsbygd!",
+    "Det var visst et forslag til stopp!",
+    "De vinket! Så hyggelig!",
+    "Æ trykte på knappen!",
+    "Der sto jo mamma!",
+    "Det lyste STOPP!"
+  ],
+  "crash": [
+    "Kaffen min!",
+    "Har du lappen?!",
+    "Mamma!",
+    "Hvor er setebeltet?!",
+    "Jeg vil av!",
+    "Det var vel ikke en kjegle?",
+    "Gløggen! Redd gløggen!",
+    "Det der var ikke en holdeplass!",
+    "Nå sitter jeg i fanget til Kåre!",
+    "Bra vi har kantine på sykehuset!",
+    "Det var slik den så ut da vi kom!",
+    "Parkering etter gehør!",
+    "Riper gir karakter!",
+    ["Hva traff vi?", "Budsjettet."],
+    "Å i sava, kaffen!",
+    "Der røyk gløggen!",
+    "Nå ringte alle stoppknappene!",
+    "Hvem satte den der?!"
+  ],
+  "rammed": [
+    "Nybilen min!",
+    "Den var EU-godkjent i går!",
+    "Elbilen flyr!",
+    "Jeg hadde grønt!",
+    "Dekker kasko dette?!",
+    "Er jeg på Kjevik nå?",
+    "Fire prosent batteri igjeeen!",
+    "Dette var en leiebil!",
+    "Jeg skulle bare ha melk!"
+  ],
+  "air": [
+    "BUSSEN FLYR!",
+    "Vi letter!",
+    "Står dette i rutetabellen?!",
+    "AAAAAAA!",
+    "Jeg ser huset mitt!",
+    "Kabinpersonale, klar for landing!",
+    "Rudolf! Flytt deg!",
+    "Får vi bonuspoeng på dette?!",
+    "Magen min ble igjen på bakken!",
+    "Hvem bestilte vindusplass?",
+    "Kjevik, M1 ber om landing!",
+    "Æ kan se danskebåden!",
+    "Æ sa slipp mæ av, ikkje ta av!"
+  ],
+  "slide": [
+    "Wiiiii!",
+    "Er dette ekspressbussen?",
+    "Hold dere fast!",
+    "Hvem lærte deg å kjøre?!",
+    "Sidelengs! Nå ser alle utsikten!",
+    "Nå ble rakfisken rørt!",
+    "Er dette en buss eller en vaskemaskin?",
+    "Har du tatt bussen på tivoli?",
+    "Jeg byttet sete uten å reise meg!",
+    "Nå går M1 på tvers!",
+    "Å i sava!",
+    "Hold på riskremen!",
+    "Sideveis teller vel som omkjøring?"
+  ],
+  "coffee": [
+    "Kaffe til sjåføren! Hjelp oss alle!",
+    "Svart som asfalten!",
+    "Kjør før koffeinen går ut!",
+    "Dobbel espresso, dobbel buss!",
+    "Nå blunker sjåføren aldri mer!",
+    "Spar en kopp til oss andre!"
+  ],
+  "clock": [
+    "Tid? Det har vi aldri hatt før!",
+    "Vi er bare litt forsinket nå!",
+    "Noen har stilt klokka tilbake!",
+    "Fem sekunder! Jeg rekker en lur!",
+    "Fem sekunder til ribba!",
+    "Hvem la igjen tida si her?",
+    "Kan vi bruke dem på å bremse?",
+    "Det er sånn sommertid funker!"
+  ],
+  "double": [
+    "Dobbelt opp, som på julebordet!",
+    "Nå teller Kåre for to!",
+    "To for én! Harrytur!"
+  ],
+  "pass": [
+    "God jul! Ta vare på rekka!",
+    "Gyldig for én smell!",
+    "Kortet er fra tante Solveig!",
+    "Kjære sjåfør, kjør pent. Eller ikke.",
+    "Ett klipp, én smell!",
+    "Gjelder det helt te Senteret?",
+    "Æ har julekort med overgang!"
+  ],
+  "saved": [
+    "Det gikk på julekortet!",
+    "Den spanderer vi!",
+    "Takk, tante Solveig!",
+    "Den smellen så ingen!",
+    "Den tok vi på overgang!"
+  ],
+  "express": [
+    "Alle dører, folkens!",
+    "Her går det unna!",
+    "Hopp om bord! Helt bokstavelig!",
+    "Av- og påstigning i svevet!",
+    "Trekk bakover te nissen!",
+    "Æ rakk to busser på én billett!"
+  ],
+  "sled": [
+    "Skal grana også til byen?",
+    "Juletre med egen spark!",
+    "Grana hadde ikke vikeplikt!",
+    "Nå har vi barnåler til påske!",
+    "Den grana skal på Torvet!"
+  ],
+  "luggage": [
+    "Den skulle til Kjevik!",
+    "Hvem pakket hele huset?!",
+    "Kofferten min! Fire kilo brunost!",
+    "Håndbagasje, sa du?",
+    "Æ sjekka den inn i Vågsbygd!"
+  ],
+  "cone": [
+    "Kjegla hadde familie!",
+    "Det var en lue til Kåre!",
+    "Strike!",
+    "Veivesenet teller dem, vet du!"
+  ],
+  "nisse_near": [
+    "Jeg har forkjørsrett!",
+    "Har du vært snill i år?",
+    "Gangfelt? Jeg er nisse!",
+    "Skal dere til Nordpolen?",
+    "Hvem har tatt grøten min?!"
+  ],
+  "nisse_hit": [
+    "DU får kull i år!",
+    "Ho! Ho! Hoooo!",
+    "Nordpolen neste!",
+    "Jeg sier det til Rudolf!",
+    "Ingen pakker til buss nummer én!"
+  ],
+  "horn": [
+    "Tut tut selv!",
+    "Spill «Deilig er jorden»!",
+    "Jeg våknet! Hvor er vi?",
+    "Det var ikke meg!",
+    "Det der hørte de i Danmark!",
+    "Er det allsang?"
+  ],
+  "start": [
+    "Vi er allerede forsinket!",
+    "Alle om bord? Nei? Kjør!",
+    "Dette går garantert bra.",
+    "Sjåføren ser utsovet ut. Eller?",
+    "Hvem har aux-kabelen?"
+  ],
+  "hurry": [
+    "Gi gass! Desserten serveres!",
+    "Klokka! KLOKKA!",
+    "Jeg lover å ikke klage mer!",
+    "Kjør som om Kåre betaler bota!"
+  ],
+  "tunnel": [
+    "Hvem slo av lyset?",
+    "Mistet dekning! Hallo? Hallo?",
+    "Ekko! Ekko! Ekko!",
+    ["Er dette Danmark?", "Det er en tunnel, Kåre."],
+    "Hold pusten til vi er ute!"
+  ],
+  "idle": [
+    "Er vi framme?",
+    "Er det streik?",
+    "Skal vi dytte?",
+    "Har vi stoppet for å se på utsikten?",
+    ["Hvorfor står vi?", "Kunstpause."]
+  ],
+  "reverse": [
+    "Rygger vi helt hjem?",
+    "Pip! Pip! Pip!",
+    "Glemte du noe?",
+    "Er det retur allerede?"
+  ],
+  "offroad": [
+    "Er dette en snarvei?",
+    "Veien er DER borte!",
+    "Fin tur i marka!",
+    "GPS-en har sagt opp!",
+    "Jeg så en elg. Den ristet på hodet."
+  ],
+  "chat": [
+    ["Er vi framme snart?", "Nei.", "Er vi framme NÅ?"],
+    ["Hvem tok med rakfisk?", "Hvilken rakfisk?", "Åpne et vindu!"],
+    ["Er dette seteplassen din?", "Nei, det er fanget mitt."],
+    ["Skal sjefen også være med?", "Han sitter bak deg.", "God jul, sjef!"],
+    ["Hva er kleskoden i kveld?", "Refleks."],
+    ["Har du billett?", "Jeg har et julekort og et smil."],
+    ["Hvor ble det av Kåre?", "Han ble igjen på forrige stopp."],
+    ["Banke, banke på!", "Hvem der?", "Buss.", "Den er sein!"],
+    ["Hva kaller du en buss i rute?", "Et rykte!"],
+    ["Hvorfor gikk nissen av bussen?", "Han hadde fått nok sekk!"],
+    ["Hva sa bussen til holdeplassen?", "Vi må slutte å møtes slik!"],
+    ["Hva er nissens favorittlinje?", "Den siste. Han jobber natt."],
+    ["Kan du holde gløggen min?", "Hvilken gløgg?", "Nettopp."],
+    ["Hvor mange seter er det her?", "Ett for lite."],
+    "Jeg trykket på STOPP. For moro skyld.",
+    "Genseren min spiller «Bjelleklang». Den stopper ikke.",
+    "Jeg skal bare ha én øl. Sa jeg i fjor også.",
+    "Noen har skrevet «vask meg» på innsiden.",
+    "Det lukter surkål. Det er meg.",
+    "Hvem satte på allsang?",
+    "Fire årstider på én busstur. Typisk desember.",
+    "Dette er første gang vi er i rute. Jeg er redd.",
+    "Jeg har parkert i Kvadraturen. Det var dyrere enn bilen.",
+    "Ett år til neste julebord. Jeg gruer meg alt.",
+    "Regnskap har tatt hele bakerste rad!",
+    "IT prøver å slå bussen av og på igjen.",
+    "HR ber om at ingen danser på setene.",
+    "Nordlys i Kristiansand? Hva var i gløggen?",
+    "Elsparkesykkel i snø? Aldri mer.",
+    "Måka der stjal en hel pepperkake!",
+    "Sist jeg satt så hardt, var i kirken.",
+    "Er det lov å ha med ribbe som støttedyr?"
+  ]
+}

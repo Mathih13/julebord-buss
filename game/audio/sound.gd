@@ -6,7 +6,6 @@ const Mixer := preload("res://audio/mixer.gd")
 const ROOT := "res://assets/sounds/"
 const MUSIC := ["menu", "drive", "hurry"]
 const CHARGE := ["", "blue", "orange", "pink"]
-const CALLS := {"waiting": "wait", "missed": "miss", "crash": "ouch"}
 const GEARS := [12.0, 23.0, 34.0]
 
 var active := ENABLED and not OS.get_cmdline_user_args().has("--sound-off")
@@ -34,11 +33,9 @@ var charge := 0
 var in_bank := false
 var announced := {}
 var station_names: Dictionary
-var voice_wait := 0.0
 var tally_left := 0
 var tally_note := 0
 var tally_timer := 0.0
-var reply := ""
 var nearby := 0.0
 var passing := {}
 
@@ -153,8 +150,6 @@ func cue(sound: String) -> void:
 			mix.accent(0.58)
 		"crash", "land", "cone", "ramp", "nisse":
 			_foley(sound, -4.0 if sound != "cone" else -8.0)
-			if sound == "nisse":
-				_voice("santa", true)
 			mix.accent()
 		"beep", "go", "bell", "clock", "coffee", "double":
 			_hit(sound, -4.0)
@@ -208,31 +203,6 @@ func _tally(dt: float) -> void:
 			_foley("cheer", -17.0 + streak)
 			if streak >= 2:
 				_hit("streak", -14.0 + streak, pow(2.0, (streak - 3) / 12.0))
-			if reply != "":
-				_voice(reply)
-				reply = ""
-
-
-func _voice(line: String, priority := false) -> void:
-	if speech.playing or (voice_wait > 0 and not priority):
-		return
-	speech.stream = clips[line]
-	speech.volume_db = -2.0 if priority else -5.0
-	speech.play()
-	voice_wait = 4.8
-
-
-func passenger(kind: String) -> void:
-	if not active:
-		return
-	if kind == "thanks":
-		reply = "thanks%d" % random.randi_range(0, 1)
-	elif kind == "air":
-		_voice("fly")
-	elif kind == "slide":
-		_voice("slide")
-	elif CALLS.has(kind) and (kind == "crash" or random.randf() < 0.42):
-		_voice(CALLS[kind] + str(random.randi_range(0, 1)))
 
 
 func _change_state() -> void:
@@ -280,8 +250,6 @@ func _quiet() -> void:
 	passing = {}
 	announced.clear()
 	tally_left = 0
-	reply = ""
-	voice_wait = 0
 	gear = 0
 	rpm = 0.63
 	charge = 0
@@ -303,7 +271,6 @@ func tick(dt: float) -> void:
 		# A quieter bed between teams when the cabinet is left unattended.
 		loops.menu.target = db_to_linear(-12.0 - clampf((idle - 38.0) * 0.5, 0.0, 8.0))
 	selected = game.selected_vehicle
-	voice_wait = maxf(0, voice_wait - dt)
 	var driving: bool = game.state == states.PLAY or game.state == states.COUNTDOWN
 	if driving:
 		if game.rules.time_left <= 30.0 and not urgent:
@@ -360,10 +327,13 @@ func _vehicle(dt: float) -> void:
 	_layer("city", -19.0 - game.tube_camera * 15.0, 1.0, dt, "World")
 
 
+## The only voice in the game. Passengers talk in the speech bubbles (chatter/chatter.gd).
 func _announce(stop: Dictionary) -> void:
 	if not announced.has(stop.name) and station_names.has(stop.name) and not speech.playing:
 		announced[stop.name] = true
-		_voice(station_names[stop.name], true)
+		speech.stream = clips[station_names[stop.name]]
+		speech.volume_db = -2.0
+		speech.play()
 
 
 func _world(dt: float) -> void:

@@ -13,25 +13,10 @@ const TURBO_METER_WIDTH := 480.0
 const TURBO_COLOURS := [Color("6a7488"), Color("4fb7ff"), Color("ff9a3d"), Color("ff4fd8")]
 const TURBO_NAMES := ["", "Mini-turbo", "Super-turbo", "Ultra-turbo"]
 const LINED_UP_DEGREES := 20.0
-const MAX_BUBBLES := 4
 const CAMERA_HEIGHT := 4.6
 const CAMERA_BACK := 10.0
 const CAMERA_LOOK := 7.0
 const CAMERA_AIM := 1.6
-const LINES := {
-	"waiting": ["Her! HER!", "Endelig!", "Stopp da!", "Du er 40 min forsinket!", "Har du plass til en ski?", "Vi har stått her siden august!"],
-	"thanks": ["Takk, sjåfør!", "God jul!", "Var det her jeg skulle?", "Pent kjørt!", "Har du vekslepenger?"],
-	"missed": ["Hei! Du kjørte forbi!", "Jeg skulle av der!", "Bussen stopper ikke?!", "Sjåfør! SJÅFØR!"],
-	"crash": ["Kaffen min!", "Har du lappen?!", "Mamma!", "Hvor er setebeltet?!", "Jeg vil av!", "Det var vel ikke en kjegle?"],
-	"air": ["BUSSEN FLYR!", "Vi letter!", "Står dette i rutetabellen?!", "AAAAAAA!", "Jeg ser huset mitt!"],
-	"slide": ["Wiiiii!", "Er dette ekspressbussen?", "Hold dere fast!", "Hvem lærte deg å kjøre?!"],
-	"pass": ["God jul! Ta vare på rekka!", "Gyldig for én smell!"],
-	"saved": ["Det gikk på julekortet!", "Den spanderer vi!"],
-	"express": ["Alle dører, folkens!", "Her går det unna!"],
-	"sled": ["Skal grana også til byen?", "Juletre med egen spark!"],
-	"luggage": ["Den skulle til Kjevik!", "Hvem pakket hele huset?!"],
-	"late": ["Nå ble jeg kvalm ...", "For sent, sjåfør!"],
-}
 const GOLD := Color("ffd23f")
 
 var rules := Rules.new()
@@ -51,8 +36,7 @@ var round_clock := 0.0  # Elapsed driving time, independent of bonus seconds.
 var countdown := 3.0
 var last_beep := 0
 var shake := 0.0
-var bubbles := []  # {label, target, height, left}
-var said := {}  # Next line per kind. Cycling keeps runs repeatable.
+var chatter := preload("res://chatter/chatter.gd").new()  # Speech bubbles and jokes.
 var confetti: GPUParticles3D
 var sparks: GPUParticles3D
 var bus: Bus
@@ -85,6 +69,8 @@ func _ready() -> void:
 	_build_course()
 	add_child(audio)  # SOUND module: vehicles, music, announcements and mix.
 	_build_hud()
+	add_child(chatter)
+	chatter.setup(self)
 	_show_name_entry()
 	if autopilot:
 		bus.apply_vehicle(selected_vehicle)
@@ -368,6 +354,7 @@ func _start_round(name_of_team: String) -> void:
 	state = State.COUNTDOWN
 	countdown = 0.0 if autopilot else 3.0
 	last_beep = 4
+	_say("start", bus)
 
 
 func _reset_course() -> void:
@@ -375,7 +362,6 @@ func _reset_course() -> void:
 	round_clock = 0.0
 	offset_now = 0.0
 	shake = 0.0
-	said.clear()
 	report = {"stops": 0, "crash_log": [], "finished": false}
 	for flight in flights.values():
 		flight.kill()
@@ -404,7 +390,7 @@ func _reset_course() -> void:
 			person["node"].scale = Vector3.ONE
 			person["node"].visible = true
 		_update_stop(stop)
-	_clear_bubbles()
+	chatter.clear()
 	_move_camera(1.0)
 
 
@@ -431,6 +417,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if state == State.PLAY and event.physical_keycode == KEY_H:
 		audio.cue("horn")
+		chatter.remark("horn")
 	if event.physical_keycode == KEY_F11:
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -485,7 +472,7 @@ func _physics_process(dt: float) -> void:
 		_street_camera()
 	else:
 		_move_camera(dt * 5.0)
-	_update_bubbles(dt)
+	chatter.tick(dt, state == State.PLAY)
 	_update_hud()
 
 
@@ -550,45 +537,9 @@ func _on_drift_ended(seconds: float, cancelled: bool) -> void:
 		_say("slide", bus)
 
 
-## Shows the next line of a kind in a comic bubble over a node.
-func _say(kind: String, target: Node3D, seconds := 2.2) -> void:
-	audio.passenger(kind)
-	var lines: Array = LINES[kind]
-	var next: int = said.get(kind, 0)
-	said[kind] = next + 1
-	for bubble in bubbles.duplicate():  # One speaker, one bubble.
-		if bubble["target"] == target:
-			bubbles.erase(bubble)
-			bubble["label"].queue_free()
-	if bubbles.size() >= MAX_BUBBLES:
-		bubbles.pop_front()["label"].queue_free()
-	var label: Control = hud["view"].say(lines[next % lines.size()])
-	bubbles.append({"label": label, "target": target, "left": seconds, "height": 5.5 if target == bus else 3.2})
-
-
-func _update_bubbles(dt: float) -> void:
-	for bubble in bubbles.duplicate():
-		bubble["left"] -= dt
-		var label: Control = bubble["label"]
-		var target: Node3D = bubble["target"]
-		if bubble["left"] <= 0.0 or not target.visible:
-			bubbles.erase(bubble)
-			label.queue_free()
-			continue
-		var at: Vector3 = target.global_position + Vector3.UP * bubble["height"]
-		label.visible = not camera.is_position_behind(at)
-		var pin: Control = hud["view"].play.pin
-		var avoid := pin.get_global_rect() if pin.visible and pin.modulate.a > 0.25 else Rect2()
-		var screen := camera.unproject_position(at)
-		if hud["view"].play.banner.visible:
-			screen.y = maxf(365, screen.y)
-		label.place(screen, avoid)
-
-
-func _clear_bubbles() -> void:
-	for bubble in bubbles:
-		bubble["label"].queue_free()
-	bubbles.clear()
+## Shows a joke of a kind in a comic bubble over a node.
+func _say(kind: String, target: Node3D) -> void:
+	chatter.say(kind, target)
 
 
 func _check_stops(dt: float) -> void:
@@ -607,12 +558,12 @@ func _check_stops(dt: float) -> void:
 				_update_stop(stop)
 			continue
 		var distance: float = bus.global_position.distance_to(stop["pos"])
-		if distance < 75.0 and not stop.get("greeted", false) and not stop["people"].is_empty():
+		if distance < chatter.GREET_AT and not stop.get("greeted", false) and not stop["people"].is_empty():
 			stop["greeted"] = true
-			_say("waiting", stop["people"][0]["node"], 2.6)
+			chatter.greet(stop)
 		if offset_now > stop["along"] + 20.0 and not stop.get("missed", false):
 			stop["missed"] = true
-			_say("missed", bus)
+			chatter.say("missed", bus, stop["name"])  # They speak for the stop behind them.
 		var inside := distance < STOP_RADIUS and absf(bus.global_position.y - stop["pos"].y) < 4.0
 		if inside and i == stops.size() - 1:
 			_finish()
@@ -653,8 +604,7 @@ func _serve(index: int) -> void:
 	hud["action"].burst("board")
 	for i in stop["people"].size():
 		_board(stop["people"][i]["node"], i)
-	if not stop["people"].is_empty():
-		_say("thanks", stop["people"][0]["node"], 2.0)
+	_say("perfect" if precise else "thanks", bus)  # The speakers are on their way in, so the bubble is on the bus.
 	stop["wait"] = 0.0
 	stop["restock"] = 1000000.0  # One-way route: a served stop stays served.
 	_update_stop(stop)
@@ -689,6 +639,7 @@ func _hit_car(node: Node3D, what: String) -> void:
 	_launch(node)
 	audio.car(node, bus.rams_cars())
 	if bus.rams_cars():
+		_say("rammed", node)
 		hud["action"].burst("ram")
 		_pop(node.position + Vector3.UP * 2.0)
 		return
@@ -803,7 +754,7 @@ func _end_round() -> void:
 	hud["hold"].visible = false
 	hud["turbo"].visible = false
 	sparks.emitting = false
-	_clear_bubbles()
+	chatter.clear()
 	if autopilot:
 		print("REPORT ", JSON.stringify({"score": rules.score, "passengers": rules.passengers,
 			"crashes": rules.crashes, "stops": report["stops"], "crash_log": report["crash_log"],

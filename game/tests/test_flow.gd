@@ -50,8 +50,22 @@ func _initialize() -> void:
 	for i in 80:
 		await physics_frame
 	assert(not main.stops[1]["people"][0]["node"].visible, "served passengers board the bus")
-	assert(main.bubbles.size() <= main.MAX_BUBBLES)
+	assert(main.chatter.bubbles.size() <= main.chatter.MAX_BUBBLES)
 	scored = main.rules.score
+
+	for stop in main.stops:
+		assert(main.chatter.jokes["stops"][stop.name].has("waiting"), "a joke for " + stop.name)
+	for place in main.chatter.jokes["stops"]:
+		assert(main.stops.any(func(stop): return stop.name == place), "no stop is called " + place)
+	main.chatter.clear()
+	main.chatter.say("missed", main.bus, "Rådhuset")
+	assert(main.chatter.bubbles.back().label.words.text == "Da blir det kommunestyresak!", "a missed passenger speaks for that stop")
+	for kind in main.chatter.jokes:
+		if kind not in ["stops", "places"]:
+			for i in main.chatter.jokes[kind].size() + 1:
+				main.chatter.say(kind, main.bus)
+	assert(main.chatter.bubbles.size() == 1, "one speaker has one bubble")
+	assert(not main.audio.speech.playing or main.audio.speech.stream in main.audio.station_names.values().map(func(clip): return main.audio.clips[clip]), "only stops are read aloud")
 
 	_course(main)
 	scored = main.rules.score
@@ -112,10 +126,10 @@ func _initialize() -> void:
 	assert(main.stops[0]["restock"] <= 0.0 and main.bus.speed == 0.0 and main.bus.throttle == 0.0, "the course resets")
 	assert(main.stops[1]["people"][0]["node"].visible, "passengers are back for the next team")
 	assert(main.rules.pass_left == 0 and main.rules.express_left == 0 and main.rules.double_left == 0)
-	assert(main.course.ahead.is_empty() and main.flights.is_empty() and main.said.is_empty())
+	assert(main.course.ahead.is_empty() and main.flights.is_empty())
 	assert(main.items.all(func(it): return it.active and it.node.visible and not it.warned))
 	assert(main.bus.slow_factor == 1 and not main.bus.rams_cars() and main.report.stops == 0)
-	assert(main.bubbles.is_empty(), "bubbles clear between teams")
+	assert(main.chatter.talk.is_empty() and main.chatter.bubbles.all(func(b): return b.target == main.bus), "bubbles clear between teams")
 
 	var flying := _item(main, "sled")
 	main.course.touch(flying)

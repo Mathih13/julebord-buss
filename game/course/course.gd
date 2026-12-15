@@ -94,6 +94,8 @@ func tick() -> void:
 			if not item.warned and item.kind not in PICKUPS and item.kind != "ramp":
 				item.warned = true
 				game.audio.cue("warning")
+				if item.kind == "nisse":
+					game._say("nisse_near", item.node)
 		# Match pickup reach across the three widths. Hazards still use the body.
 		var pad: float = PAD.get(item.kind, 0.45)
 		if item.kind in PICKUPS:
@@ -136,6 +138,7 @@ func touch(item: Dictionary) -> void:
 			game.audio.cue("cone")
 			bus.speed *= 0.8
 			game._knock(item.node)
+			game._say("cone", bus)
 		"nisse":
 			if rules.crash_cooldown <= 0:
 				var covered := rules.pass_left > 0
@@ -147,16 +150,19 @@ func touch(item: Dictionary) -> void:
 					saved()
 				else:
 					game._flash("HO HO HO!  -%d" % lost if lost > 0 else "HO HO HO!", Color("ff5a5a"))
-					game._say("crash", bus)
+					game._say("nisse_hit", item.node)
 			game.audio.cue("nisse")
 			game._launch(item.node)
 		"coffee":
+			game.chatter.remark("coffee")
 			bus.boost_left = BOOST_SECONDS
 			game._flash("Kaffe! Turbo", Color("ffc27a"))
 		"clock", "air_clock":
+			game.chatter.remark("clock")
 			rules.time_left += Rules.CLOCK_BONUS
 			game._flash("+%d sekunder" % Rules.CLOCK_BONUS, Color("6fe39b"))
 		"double":
+			game._say("double", bus)
 			rules.double_left = Rules.DOUBLE_SECONDS
 			game._flash("Doble poeng på stopp!", game.GOLD)
 		"express":
