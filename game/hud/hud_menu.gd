@@ -1,6 +1,6 @@
 extends Control
 ## HUD module: the title screen. The logo is the destination display of a bus with snow on it. The
-## middle of the screen stays empty, because the fly-over of the town is behind it.
+## street view fills the space between the panels.
 
 const Style := preload("res://hud/hud_style.gd")
 const Icon := preload("res://hud/hud_icon.gd")
@@ -269,3 +269,32 @@ func _build_name() -> void:
 	var enter := Style.keycap("Enter", 50.0)
 	enter.position = Vector2((NAME_SIZE.x - enter.get_combined_minimum_size().x) * 0.5, NAME_SIZE.y + 14.0)
 	name_box.add_child(enter)
+
+
+## Two strings support the destination board. The drawn lights stay crisp
+## regardless of the glow or resolution chosen for the 3D scene.
+func _draw() -> void:
+	var bulbs := [Color("ff5279"), Style.GOLD, Color("51e5c3"), Color("8cb1ff")]
+	for side in [1, -1]:
+		var start := 0 if side == 1 else 1920
+		var previous := Vector2(start, 31)
+		for k in range(1, 13):
+			var t := k / 12.0
+			var at := Vector2(start + side * t * 472, 31.0 + t * 70.0 + t * (1.0 - t) * 470.0)
+			draw_line(previous, at, Style.INK, 9, true)
+			draw_line(previous - Vector2.UP * 2, at - Vector2.UP * 2, Color("506282"), 2, true)
+			previous = at
+			if k >= 11:
+				continue
+			var colour: Color = bulbs[(k + side + 1) % 4]
+			var centre := at + Vector2.DOWN * 21
+			draw_line(at, centre, Style.INK, 10, true)
+			for halo in [34, 24, 17]:
+				draw_circle(centre, halo, Color(colour, 0.13))
+			draw_circle(centre, 11, colour, true, -1, true)
+			draw_circle(centre - Vector2(2, 3), 5, Color.WHITE, true, -1, true)
+			if k in [3, 8]:
+				var drop := at + Vector2.DOWN * (142 if k == 3 else 91)
+				draw_line(centre + Vector2.DOWN * 11, drop, Style.GOLD, 2, true)
+				Icon.paint(self, "star", Rect2(drop - Vector2.ONE * 35, Vector2.ONE * 70), Style.GOLD)
+				Icon.paint(self, "star", Rect2(drop - Vector2.ONE * 21, Vector2.ONE * 42), Style.SNOW)

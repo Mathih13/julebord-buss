@@ -65,6 +65,7 @@ var tube_camera := 0.0  # 1 while the camera is tucked in for a tunnel.
 var camera_heading := Vector3.FORWARD
 var camera_y := 0.0
 var people_view: People  # game/people.gd
+var showcase_fill: OmniLight3D
 var sky_fx: Node3D  # game/sky.gd
 
 
@@ -195,6 +196,13 @@ func _build_world() -> void:
 	camera.far = 1500
 	add_child(camera)
 	camera.add_child(_snowfall())
+	showcase_fill = OmniLight3D.new()
+	showcase_fill.light_color = Color("e4eeff")
+	showcase_fill.light_energy = 3.1
+	showcase_fill.light_specular = 0.45
+	showcase_fill.omni_range = 15
+	showcase_fill.visible = false
+	camera.add_child(showcase_fill)
 
 	_build_route_line()
 	_build_garlands()
@@ -351,6 +359,7 @@ func _set_menu(title: String, subtitle: String, body: String) -> void:
 
 func _show_name_entry() -> void:
 	state = State.NAME
+	showcase_fill.visible = false
 	_set_menu("SISTE BUSS", "Agder Kaos Trafikk", "")  # The help text and the top three are in hud/hud_menu.gd.
 	hud["name"].text = ""
 	hud["name"].visible = true
@@ -366,6 +375,7 @@ func _on_name_submitted(text: String) -> void:
 
 func _show_select() -> void:
 	state = State.SELECT
+	showcase_fill.visible = true
 	hud["name"].visible = false
 	_set_menu("", "", "")
 	hud["map"].visible = false
@@ -389,6 +399,7 @@ func _confirm_vehicle() -> void:
 
 
 func _start_round(name_of_team: String) -> void:
+	showcase_fill.visible = false
 	team = name_of_team
 	rules = Rules.new()
 	rules.passenger_value = bus.vehicle["passengers"]
@@ -511,7 +522,7 @@ func _physics_process(dt: float) -> void:
 	if state == State.SELECT:
 		_showcase_camera()
 	elif state == State.NAME or state == State.RESULTS:
-		_orbit_camera()
+		_street_camera()
 	else:
 		_move_camera(dt * 5.0)
 	_update_bubbles(dt)
@@ -607,7 +618,10 @@ func _update_bubbles(dt: float) -> void:
 		label.visible = not camera.is_position_behind(at)
 		var pin: Control = hud["view"].play.pin
 		var avoid := pin.get_global_rect() if pin.visible and pin.modulate.a > 0.25 else Rect2()
-		label.place(camera.unproject_position(at), avoid)
+		var screen := camera.unproject_position(at)
+		if hud["view"].play.banner.visible:
+			screen.y = maxf(365, screen.y)
+		label.place(screen, avoid)
 
 
 func _clear_bubbles() -> void:
@@ -919,24 +933,26 @@ func _in_tunnel() -> bool:
 
 ## Gentle sweep on the road side of the vehicle. The shelter stands on the other side and would block the view.
 func _showcase_camera() -> void:
-	var sweep := 0.75 + sin(Time.get_ticks_msec() / 1800.0) * 0.45
+	var sweep := 0.70 + sin(Time.get_ticks_msec() / 2400.0) * 0.29
 	var side := -bus.global_transform.basis.x  # Left of the bus, away from the shelter.
 	var at := bus.global_position
-	var reach: float = 8.0 + bus.vehicle["hit_length"] * 0.7
+	var reach: float = 6.3 + bus.vehicle["hit_length"] * 0.74
 	camera.position = at + (side * cos(sweep) + bus.forward() * sin(sweep)) * reach + Vector3.UP * 3.2
 	camera.look_at(at + Vector3.UP * 1.6, Vector3.UP)
 	# Aim right of the vehicle, so it stands clear of the stats panel.
-	camera.look_at(at + Vector3.UP * 1.6 + camera.global_transform.basis.x * reach * 0.3, Vector3.UP)
-	camera.fov = 55.0
+	camera.look_at(at + Vector3.UP * 1.6 + camera.global_transform.basis.x * reach * 0.25, Vector3.UP)
+	camera.fov = 48.0
+	showcase_fill.position = Vector3(-2.5, 2.1, -reach * 0.58)
 
 
-## Slow flight over the town behind the menus.
-func _orbit_camera() -> void:
-	var angle := Time.get_ticks_msec() / 14000.0
-	var centre: Vector3 = stops[6]["pos"]  # Rådhuset
-	camera.position = centre + Vector3(cos(angle), 0.0, sin(angle)) * 240.0 + Vector3.UP * 300.0
-	camera.look_at(centre, Vector3.UP)
-	camera.fov = 60.0
+## A slow dolly down the M1 through the shopping streets. Stay below
+## the garlands and follow the route centre so the camera clears the facades.
+func _street_camera() -> void:
+	var phase := Time.get_ticks_msec() / 11500.0
+	var offset := lerpf(stops[5].along, stops[6].along, 0.24 + 0.105 * sin(phase))
+	camera.position = curve.sample_baked(offset) + Vector3.UP * (3.7 + 0.28 * sin(phase * 1.7))
+	camera.look_at(curve.sample_baked(offset + 19.0) + Vector3.UP * 3.1, Vector3.UP)
+	camera.fov = 69.0
 
 
 func _update_hud() -> void:
