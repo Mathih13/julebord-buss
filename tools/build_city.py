@@ -479,7 +479,17 @@ for i in range(int(x0 // CHUNK), int(x1 // CHUNK) + 1):
             refine = surface.cross.query(t.mean(axis=1))[0] < 11
             if refine.any():
                 t = np.concatenate((t[~refine], subdivide(t[refine], 2.8)))
+            # At the Kolsdalen stop the camber changes within a triangle.
+            # Refine the bay without changing the route height samples.
+            bay = np.linalg.norm(t.mean(axis=1) - [550, 1615], axis=1) < 12
+            if bay.any():
+                t = np.concatenate((t[~bay], subdivide(t[bay], 2.2)))
             y = surface.sample(t.reshape(-1, 2))[0].reshape(t.shape[:2]) + 0.06
+            # At the east portal of Haumyrheitunnelen the road above and
+            # the road below are 12 m apart. A triangle between them forms
+            # a vertical curtain through the bore. Keep the two decks apart.
+            curtain = (np.ptp(y, axis=1) > 5) & (np.linalg.norm(t.mean(axis=1) - [6543, 4064], axis=1) < 15)
+            t, y = t[~curtain], y[~curtain]
             road_meshes[i, j].bulk(
                 np.stack([t[..., 0], y, -t[..., 1]], axis=2), np.broadcast_to(np.array(ROAD), (*t.shape[:2], 3))
             )

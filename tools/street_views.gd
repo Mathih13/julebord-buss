@@ -2,6 +2,7 @@ extends SceneTree
 ## Revisit Vegbilder cameras using the game's lighting and imported map.
 ## Run with a local survey index and an output directory, both absolute paths.
 
+
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var survey: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
@@ -35,9 +36,9 @@ func _initialize() -> void:
 		game.offset_now = s
 		var at: Vector3 = game.curve.sample_baked(s)
 		var heading := deg_to_rad(p.heading)
-		var slope: float = (game.curve.sample_baked(s+5).y - game.curve.sample_baked(maxf(0,s-5)).y) / 10.0
+		var slope: float = (game.curve.sample_baked(s + 5).y - game.curve.sample_baked(maxf(0, s - 5)).y) / 10.0
 		var dir := Vector3(sin(heading), 0, -cos(heading))
-		if dir.dot(game.curve.sample_baked(s+5)-game.curve.sample_baked(maxf(0,s-5))) < 0:
+		if dir.dot(game.curve.sample_baked(s + 5) - game.curve.sample_baked(maxf(0, s - 5))) < 0:
 			slope = -slope
 		game.bus.position = at
 		# WFS provides heading and plan coordinates. Lens, height and pitch are estimates.
@@ -47,7 +48,7 @@ func _initialize() -> void:
 		if game.sky_fx.env:
 			game.sky_fx._blend_tunnel(1.0)
 		await process_frame
-		RenderingServer.force_draw(false, 1.0/60.0)
+		RenderingServer.force_draw(false, 1.0 / 60.0)
 		if root.get_texture().get_image().save_jpg(file, 0.94) != OK:
 			quit(1)
 			return
