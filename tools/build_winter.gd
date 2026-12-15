@@ -18,6 +18,7 @@ var frame := Transform3D.IDENTITY
 func _initialize() -> void:
 	var city: Node3D = load("res://assets/city.glb").instantiate()
 	_spans(city.find_child("span_deck*", true, false).mesh)
+	_fronts(city)
 	var scene := Node3D.new()
 	scene.name = "Winter"
 	var mat := ShaderMaterial.new()
@@ -159,3 +160,134 @@ func _bridge(span: Array[Transform3D]) -> void:
 				for cable in range(2, mini(16, towers[0]), 2):
 					var target := frame.affine_inverse() * span[i + direction * cable]
 					_bar(Vector3(x, 14.4 + cable * 2.7 / towers[0], 0), target * Vector3(x, 1.1, 0), 0.083, 0.083, GOLD, 0.52)
+
+
+# Facade coordinates come from the importer. Work in each facade's own metric
+# frame, with +Z towards the street and Y = 0 on the building's ground line.
+const CANVAS := [Color("c72443"), Color("117962"), Color("15558d"), Color("92325b")]
+const SHOPS := ["KAKAO", "GLØGG", "BAKST", "JULELYS", "KAFFE", "GAVER"]
+var lettering := {}
+
+func _fronts(city: Node) -> void:
+	var route: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/route.json"))
+	var grid := {}
+	for p in route.path:
+		var point := Vector2(p[0], p[1])
+		var key := Vector2i((point / 40).floor())
+		for x in range(key.x - 1, key.x + 2):
+			for y in range(key.y - 1, key.y + 2):
+				var cell := Vector2i(x, y)
+				if not grid.has(cell):
+					grid[cell] = PackedVector2Array()
+				grid[cell].append(point)
+
+	var done := {}
+	for block in city.find_children("buildings*", "MeshInstance3D", true, false):
+		var a: Array = block.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var normal: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var size: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+		var info: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]
+		var extra: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
+		for j in verts.size():
+			if uv[j].x > 0.01 or uv[j].y > 0 or size[j].x < 4 or size[j].y < 3 or info[j * 4 + 2] > 0.5:
+				continue
+			var n := Vector3(normal[j].x, 0, normal[j].z).normalized()
+			if n.length() < 0.9:
+				continue
+			var id := [verts[j], n]
+			if done.has(id):
+				continue
+			done[id] = true
+			var right := Vector3.UP.cross(n)
+			var base := verts[j] - Vector3.UP * uv[j].y
+			var width := size[j].x
+			var mid := base + right * width * 0.5
+			var centre := Vector2(mid.x, mid.z)
+			var best := 27.0
+			for p in grid.get(Vector2i((centre / 40).floor()), []):
+				var d: Vector2 = p - centre
+				if d.dot(Vector2(n.x, n.z)) > 2.0:
+					best = minf(best, d.length())
+			if best >= 27:
+				continue
+			_at(base, Basis(right, Vector3.UP, n), 220)
+			var variety := floori(extra[j * 4 + 3] * 1000) + absi(roundi(mid.x + mid.z))
+			_facade(width, size[j].y, info[4 * j] > 0.5, variety, best)
+
+
+func _facade(width: float, height: float, centre: bool, variant: int, gap: float) -> void:
+	var floors := maxf(1, floor((height + 0.6) / (3.25 if centre else 2.9)))
+	var pitch := height / floors
+	var middle := width * 0.5
+	var trim := Color("dfe1ed") if variant % 2 else Color("465771")
+	# Projecting cornice, coping and downpipes.
+	_box(Vector3(middle, height - 0.18, 0.11), Vector3(width, 0.26, 0.36), trim)
+	_box(Vector3(middle, height, 0.14), Vector3(width, 0.16, 0.48), ICE)
+	_box(Vector3(0.23, height * 0.5, 0.1), Vector3(0.13, height, 0.14), STEEL)
+	if floors < 2 or pitch < 2.6:
+		return
+	for level in range(1, mini(6, int(floors))):
+		var y := pitch * level
+		_box(Vector3(middle, y, 0.08), Vector3(width, 0.16, 0.24), trim)
+		if (centre and level == 1) or gap < 5 or width < 6 or (variant + level) % 3 == 0:
+			continue
+		var count := maxi(1, floori(width / 9))
+		for k in count:
+			if (k + variant) % 3 == 1:
+				continue
+			var x := width * (k + 0.5) / count
+			var w := minf(4.7, width * 0.6 / count)
+			_box(Vector3(x, y + 0.12, 0.53), Vector3(w, 0.22, 1.16), STEEL)
+			_box(Vector3(x, y + 0.26, 0.57), Vector3(w + 0.12, 0.11, 1.24), ICE)
+			_box(Vector3(x, y + 0.63, 1.03), Vector3(w, 0.64, 0.09), CANVAS[(variant + k) % 4])
+			for side in [-1, 1]:
+				_box(Vector3(x + side * w * 0.49, y + 0.69, 0.51), Vector3(0.08, 0.81, 1.04), INK)
+			for post in 5:
+				_box(Vector3(x + (post - 2) * w * 0.245, y + 0.7, 1.1), Vector3(0.06, 0.85, 0.07), INK)
+			_box(Vector3(x, y + 1.14, 1.08), Vector3(w, 0.11, 0.18), ICE)
+			if (variant + k + level) % 2 == 0:
+				_box(Vector3(x, y + 1.05, 1.12), Vector3(w, 0.04, 0.06), GOLD, 0.66)
+	if not centre or pitch <= 3 or width < 6.5 or gap < 4.6:
+		return
+	var stalls := maxi(1, roundi((width - 1.4) / 6.8))
+	var span := (width - 1.4) / stalls
+	for j in stalls:
+		var x := 0.7 + (j + 0.5) * span
+		var tint: Color = CANVAS[(variant + j) % CANVAS.size()]
+		var y := minf(3.45, pitch - 0.46)
+		var w := span - 0.16
+		# Sloping canopy with a striped valance and a warm strip underneath.
+		kit._box(tool, frame * Vector3(x, y, 0.58), Vector3(w, 0.14, 1.32), tint, Vector2.ZERO,
+			frame.basis * Basis(Vector3.RIGHT, 0.32))
+		_box(Vector3(x, y - 0.22, 1.14), Vector3(w, 0.31, 0.14), tint, 0.11)
+		_box(Vector3(x, y - 0.39, 1.15), Vector3(w, 0.06, 0.16), GOLD, 0.93)
+		var stripes := ceili(w / 0.73)
+		for i in stripes:
+			_box(Vector3(x + w * ((i + 0.5) / stripes - 0.5), y - 0.22, 1.22), Vector3(w / stripes * 0.47, 0.3, 0.04), ICE, 0.16)
+		if (j == 0 and variant % 4 != 0) or j % 4 == 3:
+			_sign(x - span * 0.42, y + 1.18, tint, SHOPS[(variant + j) % SHOPS.size()])
+
+
+func _sign(x: float, y: float, tint: Color, words: String) -> void:
+	_box(Vector3(x, y + 0.85, 1.09), Vector3(0.1, 0.13, 2.23), INK)
+	_box(Vector3(x, y, 1.28), Vector3(0.21, 1.53, 2.2), GOLD, 0.42)
+	_box(Vector3(x, y, 1.28), Vector3(0.24, 1.4, 2.07), tint, 0.12)
+	if not lettering.has(words):
+		var letters := TextMesh.new()
+		letters.font = preload("res://assets/third_party/google-fonts/barlow-condensed/BarlowCondensed-Bold.ttf")
+		letters.font_size = 64
+		letters.pixel_size = 0.01
+		letters.text = words
+		letters.depth = 0
+		lettering[words] = letters.get_faces()
+	var points: PackedVector3Array = lettering[words]
+	for side in [-1, 1]:
+		var turn := frame.basis * Basis(Vector3.UP, side * PI * 0.5)
+		tool.set_color(ICE)
+		tool.set_uv(Vector2(0.75, 0))
+		tool.set_normal(turn.z)
+		var origin := frame * Vector3(x + side * 0.13, y, 1.28)
+		for p in points:
+			tool.add_vertex(origin + turn * p)

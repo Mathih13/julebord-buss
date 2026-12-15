@@ -35,7 +35,10 @@ uniform float detail_reach = 0.1;  // Pixel size in metres where frames and room
 
 varying vec4 facade;  // u, v, length, eave height
 varying vec4 extra;  // metres below the wall top, gable peak position, gable height, seed
-varying vec4 flags;  // centre, perimeter, shared wall, colour code
+// The random seeds must be bit-identical across an entire facade.
+	// Tiny interpolation errors become black speckles after hashing.
+varying flat vec3 dimensions;
+varying flat vec4 flags;  // centre, perimeter, shared wall, colour code
 varying vec3 world_pos;
 varying vec3 world_normal;
 
@@ -45,6 +48,7 @@ const vec3 CODES[7] = {vec3(0.93, 0.91, 0.86), vec3(0.90, 0.87, 0.80), vec3(0.72
 void vertex() {
 	facade = vec4(UV, UV2);
 	extra = CUSTOM0;
+	dimensions = vec3(UV2, CUSTOM0.w);
 	float code = 0.0;
 	float best = 10.0;
 	for (int i = 0; i < 7; i++) {
@@ -113,10 +117,10 @@ void fragment() {
 		albedo *= 0.87 + 0.16 * extra.w;  // Old snow and new snow: no two roofs are the same white.
 		float pitched = step(0.4, ridge);
 		// On some pitched roofs the snow has slid off the lower part and the roofing shows.
-		vec3 r_roof = hash32(vec2(extra.w * 913.7, extra.w * 371.3 + 1.7));
+		vec3 r_roof = hash32(vec2(dimensions.z * 913.7, dimensions.z * 371.3 + 1.7));
 		float ragged = texture(noise_tex, world_pos.xz / 5.0).g;
 		float slid_to = 0.1 + 0.5 * r_roof.y + (ragged - 0.5) * 0.3;
-		float bare = pitched * step(1.0 - roof_slid, r_roof.x) * (1.0 - smoothstep(-0.03, 0.03, above_eave / ridge - slid_to));
+		float bare = pitched * step(1.0 - roof_slid, r_roof.x) * (1.0 - smoothstep(-0.03, 0.03, above_eave / max(ridge, 0.01) - slid_to));
 		vec3 roofing = mix(vec3(0.04, 0.04, 0.045), vec3(0.15, 0.055, 0.04), step(0.55, r_roof.z)) * (0.8 + 0.4 * ragged);
 		albedo = mix(albedo, roofing, bare);
 		normal = normalize(mix(normal, n_world, bare));
@@ -132,10 +136,10 @@ void fragment() {
 	} else {
 		float u = facade.x;
 		float v = facade.y;
-		float len = facade.z;
-		float eave = facade.w;
+		float len = dimensions.x;
+		float eave = dimensions.y;
 		float below_top = extra.x;
-		float seed = extra.w;
+		float seed = dimensions.z;
 		int code = int(flags.w + 0.5);
 		float centre = flags.x;
 		bool house = centre < 0.5 && flags.y < house_perimeter && eave < house_eave;
@@ -177,7 +181,7 @@ void fragment() {
 		float margin = house ? 0.55 : 0.7;
 		float bay_target = house ? mix(2.7, 3.6, r_building.y) : mix(2.5, 3.3, r_building.y);
 		float bays = floor((len - 2.0 * margin) / bay_target);
-		float bay_w = (len - 2.0 * margin) / max(bays, 1.0);
+		float bay_w = max(0.1, (len - 2.0 * margin) / max(bays, 1.0));
 		float bay_x = (u - margin) / bay_w;
 		float bay_i = clamp(floor(bay_x), 0.0, max(bays, 1.0) - 1.0);
 		float x = (bay_x - bay_i - 0.5) * bay_w;  // Metres from the middle of the bay.
@@ -241,6 +245,10 @@ void fragment() {
 			roughness = mix(roughness, 0.5, trim);
 			normal_ts = mix(normal_ts, vec3(0.0, 0.0, 1.0), trim);
 		} else if (opening && !shop) {
+			// Moulded surrounds, darker under the lintel.
+			float casing = cover(x, -half_w - 0.13, half_w + 0.13, px.x) * cover(y, sill - 0.15, head + 0.16, px.y);
+			albedo = mix(albedo, trim_colour * (0.56 + 0.27 * r_building.y), casing * (1.0 - far));
+			albedo *= 1.0 - casing * 0.4 * cover(y, head, head + 0.065, px.y);
 			// A stone sill with snow on it.
 			float ledge = cover(x, -half_w - 0.07, half_w + 0.07, px.x) * cover(y, sill - 0.09, sill, px.y) * (1.0 - far);
 			float snow_on = cover(x, -half_w - 0.07, half_w + 0.07, px.x) * cover(y, sill - 0.03, sill + 0.035, px.y) * (1.0 - far);
@@ -299,9 +307,9 @@ void fragment() {
 			if (glass_at.y < sill) {
 				reveal = snow_colour * 0.9;
 			}
-			float lit_share = shop ? 0.85 : (house ? lit_homes : lit_blocks * (0.3 + 1.4 * r_building.y));
+			float lit_share = shop ? 0.97 : (house ? lit_homes : lit_blocks * (0.3 + 1.4 * r_building.y));
 			float lit = step(r_window.z, lit_share);
-			vec3 lamp = mix(lamp_warm, lamp_cool, shop ? 0.8 : r_room.y * 0.6);
+			vec3 lamp = mix(lamp_warm, lamp_cool, shop ? 0.24 : r_room.y * 0.65);
 			float energy = (shop ? shop_energy : window_energy) * (0.55 + 0.6 * r_room.z);
 
 			vec3 pane = glass_colour;
@@ -346,6 +354,20 @@ void fragment() {
 						curtain = cover(glass_at.y, drop, head, px.y);
 						cloth = vec3(0.86, 0.85, 0.8) * (0.7 + 0.3 * step(0.5, fract(glass_at.y * 28.0)));
 					}
+				}
+				if (shop && !door) {
+					// A second plane behind the glass. The display moves against
+					// the back wall as the bus passes the window.
+					vec2 display = glass_at - 0.34 * view.xy / view.z;
+					float tree = abs(display.x) + 0.47 * (display.y - sill);
+					float pine = 1.0 - smoothstep(0.69, 0.73, tree - 0.11 * fract(display.y * 2.1));
+					float lights = smoothstep(0.76, 0.98, cos(24.0 * display.x) * cos(16.0 * display.y));
+					vec3 fir = vec3(0.018, 0.095, 0.075) + lights * vec3(3.0, 1.6, 0.9);
+					inside = mix(inside, fir, pine * step(0.38, r_room.x));
+					vec2 boxes = vec2(display.x * 2.3, display.y - sill);
+					vec3 wrap = hash32(vec2(floor(boxes.x), r_room.x));
+					float gift = step(boxes.y, 0.21 + 0.41 * wrap.g) * step(0.06, fract(boxes.x));
+					inside = mix(inside, wrap * wrap + step(0.88, fract(boxes.x * 0.99 + 0.42)), gift);
 				}
 				inside = mix(inside, cloth * 0.55, curtain);
 				glow = inside * lamp * energy * lit;
