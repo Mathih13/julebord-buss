@@ -22,6 +22,11 @@ void vertex() {
 }
 
 void fragment() {
+	// Tunnel width 18 m, roof 7 m above deck. Leave a small overlap in
+	// the walls for the error between the 10 m path and 5 m deck samples.
+	if (UV2.x > 0.999 && UV.y > 0.02 && UV.y < 7.25 && abs(UV.x) < 9.25) {
+		discard;
+	}
 	vec3 n = normalize(world_normal);
 	float distance_m = length(VERTEX);
 	float pixel = max(length(dFdx(VERTEX)), length(dFdy(VERTEX)));

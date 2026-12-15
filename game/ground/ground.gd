@@ -75,6 +75,7 @@ func dress(city: Node3D, route: Dictionary) -> void:
 	if not ENABLED or args.has("--ground-off") or not Bake.is_baked(city):
 		_dress_plain(city)
 		return
+	preload("res://ground/tunnel_cut.gd").prepare(city, route)
 	var noise: Texture2D = load("res://ground/ground_noise.png")
 	var snow_nor: Texture2D = _texture("snow_02", "nor.jpg")
 	var shared := {"noise_tex": noise, "snow_nor": snow_nor, "snow_colour": SNOW_COLOUR, "snow_shade": SNOW_SHADE,
