@@ -40,7 +40,7 @@ func _initialize() -> void:
 		game._start_round("Prøvetur")
 		game.state = game.State.PLAY
 		stats = {"vehicle": vehicle, "skill": skill, "trial": trial, "boarding": 0,
-			"drift": 0, "air": 0, "loss": 0, "finish": 0, "seconds": 0, "resets": 0}
+			"precise": 0, "drift": 0, "air": 0, "loss": 0, "finish": 0, "seconds": 0, "resets": 0}
 		previous_score = 0
 		stalled = 0
 		last_progress = 0
@@ -84,7 +84,10 @@ func step() -> void:
 		stalled = 0
 	drive()
 	var time: float = game.rules.time_left
+	var old_stop: int = game.last_served
 	game._check_stops(DT)
+	if game.last_served != old_stop and game._precise_stop(game.stops[game.last_served].pos):
+		stats.precise += 1
 	record("finish" if game.report.finished else "boarding")
 	game._check_items(DT)
 	game._move_traffic(DT)
@@ -124,7 +127,10 @@ func drive() -> void:
 	var wanted := (Bus.BOOST_SPEED if bus.boost_left > 0 else Bus.MAX_SPEED) * float(bus.vehicle.top)
 	wanted *= minf([0.85, 0.97, 1.0][skill], clampf(1.13 - bend / 80, 0.37, 1))
 	if brake > 0 and gap > -6:
-		wanted = minf(wanted, sqrt(2 * Bus.BRAKING * brake * maxf(gap - 4, 0)) + 4.8)
+		var roll := 4.8
+		if skill > 0 and game.rules.express_left > 1:
+			roll = 12
+		wanted = minf(wanted, sqrt(2 * Bus.BRAKING * brake * maxf(gap - 4, 0)) + roll)
 	bus.throttle = 1 if bus.speed < wanted else -1
 	drift_wait -= 1
 	if bus.drifting:
