@@ -17,7 +17,7 @@ const CARD_WIDTH := 590.0
 const SIDE := 56.0
 const NAME_SIZE := Vector2(560, 104)
 const INTRO_SECONDS := 0.4
-const HELP_ROW := 64.0
+const HELP_ROW := 54.0
 # Snow on the sign. Depth of the snow, and the drips: x as a share of the width, width, length.
 const SNOW_DEPTH := 34.0
 const SNOW_DRIPS := [[0.055, 22, 34], [0.2, 16, 22], [0.335, 22, 40], [0.5, 16, 20], [0.71, 20, 36], [0.86, 16, 24], [0.95, 20, 30]]
@@ -30,6 +30,7 @@ const HELP := [
 	[["Mellomrom"], "+ styring: drift"],
 	[["H"], "tut", ["Esc"], "avbryt"],
 	[["R"], "tilbake på veien"],
+	[["F2"], "lyd", ["F3"], "musikk"],
 ]
 const TIP := "Hold driften lenge for turbo, og slipp med nesa mot veien!"
 const MEDALS := [Style.GOLD, Style.SILVER, Style.BRONZE]

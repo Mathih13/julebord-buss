@@ -65,6 +65,32 @@ Notes:
 - Four decoration props in stop zones were removed from `game/data/nature.json` by hand. A new run of `tools/nature_bake.gd` puts them back.
 - `tools/build_models.py` is superseded and stops with a message. `person_a.glb` to `person_d.glb` are not used.
 
+## Sound
+
+The SOUND module in `game/audio/` handles music, effects, 3D traffic and passengers, stop announcements and the mix. Set `ENABLED` in `game/audio/sound.gd` to `false` or run `godot --path game -- --sound-off` to skip the module. It uses the camera's tunnel transition and looks up announcements by the stop names from the route.
+
+**F2** cycles all sound and **F3** cycles music through 100%, 70%, 40%, 15% and off. The game shows both levels and remembers them in `user://sound.cfg`. On keyboards with media keys, hold Fn if needed.
+
+| Audio in `game/assets/sounds/` | Author, source and licence |
+| --- | --- |
+| `menu.ogg`, `drive.ogg`, `hurry.ogg`, `result.ogg`, `record.ogg` | *Snø på taket* by the *Siste Buss* contributors, original compositions and performances generated with `tools/sound/score.py`, CC0 1.0 |
+| All WAVs, `wind.ogg`, `city.ogg`, `crowd.ogg` | *Siste Buss* contributors, original synthesis in `tools/sound/motors.py` and `tools/sound/effects.py`, CC0 1.0 |
+| `voice/*.ogg` and `voice/index.json` | *Siste Buss* contributors, `tools/sound/voices.py`, CC0 1.0 for the rendered speech. Uses Michael Hansen / Rhasspy's [Piper Norwegian talesyntese](https://huggingface.co/rhasspy/piper-voices/blob/58a8b9408e89ae616f72cdef2df05ebce43aa58d/no/no_NO/talesyntese/medium/MODEL_CARD) at build time (MIT repository, CC0 training data and base). Stop names from Entur, NLOD 2.0. |
+
+[Sound credits](credits/SOUND.md) list every file, source and licence. The game runs with the checked-in files. To regenerate them, install FFmpeg with libvorbis and run the following from the repo root.
+
+```sh
+uv run --script tools/build_sounds.py  # optional --only music, --only effects or --only voices
+godot --headless --path game --import
+godot --headless --path game --script res://audio/test_audio.gd
+```
+
+The voice build downloads a pinned model to `~/.cache/siste-buss` (override with `--cache`). Rebuild voices if stop names change. Keep the tracked Godot import settings for the loop points. To record a regular-speed round to a new WAV without playing sound on the speakers, run the following with the station volume turned up in the game.
+
+```sh
+godot --headless --path game --script ../tools/record_sound.gd -- --autopilot --wav=/tmp/round.wav
+```
+
 ## Third-party assets
 
 | Asset | Author | Licence | Location |
