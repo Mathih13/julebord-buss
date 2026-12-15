@@ -40,3 +40,7 @@ The models are unchanged. `game/nature.gd` scales them, merges their parts and a
 - `game/data/nature.json`: written by `tools/nature_bake.gd` from `game/data/route.json`,
   `game/assets/city.glb` and `game/data/sky_roadside.json`. It is derived from the same OpenStreetMap and
   Kartverket data as the city, so the credits of those sources in the README cover it.
+
+## Granite outcrops
+
+The generated granite meshes reuse Poly Haven's Rock Face 03, by Dario Barresi and Rico Cilliers, CC0 1.0. The [GROUND credits](GROUND.md) list the files and source. The mesh geometry is generated in `game/nature_meshes.gd`.

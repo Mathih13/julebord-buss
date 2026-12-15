@@ -15,18 +15,33 @@ The game builds the scene in code (`game/main.gd`). Six modules hold the graphic
 | NATURE | `game/nature.gd`, `game/nature_meshes.gd`, `game/shaders/nature_*` | Trees, Christmas lights and roadside decoration |
 | VEHICLES | `game/vehicle_fx.gd`, `game/shaders/vehicle_*` | Lights, destination display and effects of the buses and the cars |
 | PEOPLE | `game/people.gd`, `game/shaders/people_*` | Stops, shelters, passengers and course items |
-| HUD | `game/hud/`, `game/minimap.gd` | Menus, displays, minimap and results screen |
+| HUD | `game/hud/`, `game/minimap.gd` | Menus, displays, projected stop pins, action effects, minimap and results screen |
 
 Each module has a switch at the top of its main file (`ENABLED`, or `SHOW` in `game/hud/hud_view.gd`). `game/sky.gd` has one constant for each effect. Set a switch to `false` to measure the cost of a module.
+
+The default preset includes the winter streets, illuminated bridges and tunnels, forest groves and action effects. On slower machines, `--quality=low` disables MSAA and ambient occlusion. The high preset enables close tree meshes, volumetric fog and screen-space reflections.
 
 A test run can change the graphics without an edit. Put the arguments after `--`:
 
 ```sh
+godot --path game -- --quality=low            # or --quality=high
 godot --path game -- --sky-off=ssao,glow      # or --sky-off=all for the plain light
 godot --path game -- --sky-on=volumetric,ssr  # costly effects that are off by default
 godot --path game -- --nature=off             # or a list: --nature=trees,lights,props
 godot --path game -- --ground-off             # the flat shader on the city mesh
 ```
+
+### Graphics checks
+
+Run the following from the repo root after import. The benchmark draws the 3D scene at twice the window resolution on each axis. It advances animation in 1/60 s steps and skips presentation to measure uncapped GPU time. Each route position gets 50 warm-up draws followed by 120 samples from the Godot viewport GPU timer. The frame tour and action shots run at the window resolution and use a temporary score file.
+
+```sh
+godot --path game --resolution 1920x1080 --disable-vsync --fixed-fps 60 --script ../tools/graphics_run.gd
+godot --path game --fixed-fps 60 --script ../tools/graphics_run.gd -- --frames=/tmp/siste-tour
+godot --path game --fixed-fps 60 --script ../tools/graphics_run.gd -- --frames=/tmp/siste-tour --actions
+```
+
+The action run boards the first group, holds the throttle and handbrake through a turn, releases into turbo, takes the first ramp and stages a car hit through the game's normal hit callback. The regular autopilot remains the check for round results.
 
 ### Generated files
 
@@ -38,6 +53,10 @@ Scripts make the models and the placement data. Run them from the repo root:
 | Passengers, nisse, shelter and course items in `game/assets/models/` | `blender --background --factory-startup --python tools/build_people.py` |
 | `game/data/sky_roadside.json` (street lamps, garlands) | `godot --headless --path game --script ../tools/sky_roadside.gd` |
 | `game/data/nature.json` (trees, decoration) | `godot --headless --path game --script ../tools/nature_bake.gd` |
+| `game/assets/winter.scn` (facade details, tunnel arches and bridge lights) | `godot --headless --path game --script ../tools/build_winter.gd` |
+| `game/data/groves.json` (additional trees, lights and granite) | `godot --headless --path game --script ../tools/groves.gd` |
+
+After changing the map, import the new city before running these last two generators. Run the grove generator after the lamp and nature bakes. It reads their placements to reserve space around props. The winter scene reads deck quads and the facade coordinates of imported buildings. Both layers contain only visual detail. The terrain cut uses tunnel intervals and heights from the route at runtime.
 
 Notes:
 
@@ -61,7 +80,7 @@ Notes:
 | [Barlow](https://github.com/google/fonts/tree/main/ofl/barlow) and [Barlow Condensed](https://github.com/google/fonts/tree/main/ofl/barlowcondensed) (fonts) | Jeremy Tribby, The Barlow Project Authors | SIL OFL 1.1 | `game/assets/third_party/google-fonts/` |
 | Inter (font, only the letter shapes on the vehicles) | Rasmus Andersson | SIL OFL 1.1 | Comes with Blender, not in the repo |
 
-Each folder has its licence file. The files in `credits/` give the details for each module: the files, the changes and the use in the game.
+The winter scene uses Barlow Condensed Bold for its shop signs. Granite outcrops reuse Rock Face 03. Each folder has its licence file. The files in `credits/` give the details for each module: the files, the changes and the use in the game.
 
 ## Data sources
 

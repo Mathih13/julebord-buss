@@ -12,9 +12,9 @@ All files are under `game/assets/third_party/google-fonts/`. The licence text of
 Use in the game:
 
 - Lilita One: titles and numbers (score, clock, speed, events, speech bubbles).
-- Barlow SemiBold: text. It is also the project default font (`gui/theme/custom_font`), so the 3D stop labels use it.
+- Barlow SemiBold: text. It is also the project default font (`gui/theme/custom_font`), used by the interface.
 - Barlow Bold: labels and names.
-- Barlow Condensed Bold: the text on the LED displays.
+- Barlow Condensed Bold: the LED displays, stop pins and lettering on the shop signs in `game/assets/winter.scn`.
 
 The fonts are not changed. "Lilita" is a Reserved Font Name: a changed version must use another name.
 
