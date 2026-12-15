@@ -116,6 +116,10 @@ func setup(main: Node) -> void:
 	hud = main.hud
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var action := preload("res://hud/action_fx.gd").new()
+	add_child(action)
+	action.setup(main)
+	hud["action"] = action
 	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(pin)
 	_build_score()

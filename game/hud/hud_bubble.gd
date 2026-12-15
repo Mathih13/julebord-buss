@@ -37,10 +37,14 @@ func setup(text: String, order: int) -> void:
 
 
 ## Puts the tip of the tail on a point of the screen.
-func place(at: Vector2) -> void:
+func place(at: Vector2, avoid := Rect2()) -> void:
 	var screen := get_viewport_rect().size
 	var left := clampf(at.x - size.x * 0.32, MARGIN, maxf(screen.x - size.x - MARGIN, MARGIN))
 	home = Rect2(left, maxf(at.y - size.y - TAIL, MARGIN), size.x, size.y)
+	if avoid.has_area() and home.grow(10.0).intersects(avoid):
+		# Keep both the stop name and the driver's remark visible during a jump.
+		left = avoid.end.x + 16 if avoid.end.x + size.x + 32 < screen.x else avoid.position.x - size.x - 16
+		home.position.x = left
 	lift_shown = lerpf(lift_shown, lift, LIFT_SPEED)
 	position = Vector2(left, maxf(home.position.y - lift_shown, MARGIN))
 	var wanted := clampf(at.x - left, CORNER + 4.0, size.x - CORNER - 4.0)

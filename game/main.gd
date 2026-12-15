@@ -605,7 +605,9 @@ func _update_bubbles(dt: float) -> void:
 			continue
 		var at: Vector3 = target.global_position + Vector3.UP * bubble["height"]
 		label.visible = not camera.is_position_behind(at)
-		label.place(camera.unproject_position(at))  # The tail of the bubble points at the speaker.
+		var pin: Control = hud["view"].play.pin
+		var avoid := pin.get_global_rect() if pin.visible and pin.modulate.a > 0.25 else Rect2()
+		label.place(camera.unproject_position(at), avoid)
 
 
 func _clear_bubbles() -> void:
@@ -656,6 +658,7 @@ func _serve(index: int) -> void:
 	audio["bell"].play()
 	bus.squash()
 	_pop(stop["pos"] + Vector3.UP * 3.0)
+	hud["action"].burst("board")
 	for i in stop["people"].size():
 		_board(stop["people"][i]["node"], i)
 	if not stop["people"].is_empty():
@@ -771,6 +774,7 @@ func _take(item: Dictionary, respawn: float) -> void:
 func _hit_car(node: Node3D, what: String) -> void:
 	_launch(node)
 	if bus.rams_cars():
+		hud["action"].burst("ram")
 		audio["cone"].play()
 		_pop(node.position + Vector3.UP * 2.0)
 		return
@@ -793,6 +797,7 @@ func _on_landed(seconds: float) -> void:
 		return
 	_flash("Luftbuss!  +%d" % rules.air(seconds), Color("7fd7ff"))
 	bus.squash(0.32)
+	hud["action"].burst("land")
 	shake = 0.4
 	_pop(bus.global_position + Vector3.UP)
 	audio["cone"].play()
@@ -841,6 +846,7 @@ func _on_hit_wall(what := "vegg") -> void:
 		audio["crash"].play()
 		shake = 0.8
 		bus.squash(0.3)
+		hud["action"].burst("crash")
 		_pop(bus.global_position + Vector3.UP * 2.0)
 		_say("crash", bus)
 		report["crash_log"].append("%s@%dm t=%d" % [what, curve.get_closest_offset(bus.global_position), Rules.ROUND_SECONDS - rules.time_left])
