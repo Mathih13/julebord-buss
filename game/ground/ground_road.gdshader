@@ -126,6 +126,24 @@ void fragment() {
 		roughness = mix(roughness, snow_rough - 0.15, snowy);
 	}
 
+	// Plough-worn white dashes flank the gold M1 line. Keep paint out of
+	// the crossings and fade it into the slush on the outer shoulder.
+	vec2 footprint = max(fwidth(route_uv), vec2(0.001));
+	float x = abs(route_uv.x);
+	float dash = cover(mod(route_uv.y, 9.0), 2.0, 5.8, footprint.y);
+	float paint = cover(x, 3.18, 3.38, footprint.x) * dash;
+	paint += cover(x, 5.87, 6.04, footprint.x) * 0.84;
+	float crossing = texture(stop_tex, vec2(route_uv.y / route_length, 0.5)).r;
+	paint *= smoothstep(1.75, 2.2, abs(route_uv.y - crossing));
+	paint *= (1.0 - smoothstep(0.25, 0.9, footprint.x)) * (1.0 - smoothstep(65.0, 150.0, distance_m));
+	paint *= (0.66 + 0.34 * mid.b) * (1.0 - 0.52 * snowy);
+	albedo = mix(albedo, vec3(0.83, 0.88, 0.91), paint);
+	roughness = mix(roughness, 0.5, paint);
+	// A broken glint running down the damp wheel paths.
+	float glint = smoothstep(0.14, 0.88, wet) * (1.0 - snowy) * (1.0 - frosty);
+	glint *= smoothstep(0.25, 0.65, mid.g + asphalt_n.x * 0.35);
+	vec3 sky = mix(vec3(0.035, 0.082, 0.18), vec3(0.13, 0.055, 0.022), tunnel_dry);
+	EMISSION = sky * glint * 0.48 + paint * vec3(0.21, 0.24, 0.29);
 	ALBEDO = albedo;
 	ROUGHNESS = roughness;
 	SPECULAR = 0.5;

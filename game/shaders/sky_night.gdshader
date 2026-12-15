@@ -6,19 +6,19 @@ shader_type sky;
 // The colour uniforms are sRGB values, as a colour picker shows them.
 
 uniform vec3 zenith_color : source_color = vec3(0.010, 0.022, 0.065);
-uniform vec3 mid_color : source_color = vec3(0.030, 0.060, 0.150);
-uniform vec3 horizon_color : source_color = vec3(0.095, 0.150, 0.270);
+uniform vec3 mid_color : source_color = vec3(0.065, 0.095, 0.265);
+uniform vec3 horizon_color : source_color = vec3(0.32, 0.215, 0.465);
 uniform vec3 ground_color : source_color = vec3(0.020, 0.030, 0.060);
-uniform vec3 town_glow_color : source_color = vec3(1.0, 0.78, 0.55);
+uniform vec3 town_glow_color : source_color = vec3(1.0, 0.44, 0.27);
 uniform float town_glow = 0.028;
 uniform vec3 moon_direction = vec3(0.5, 0.5, 0.7);  // Towards the moon, world space.
 uniform vec3 moon_color : source_color = vec3(1.0, 0.96, 0.86);
 uniform float moon_radius = 0.027;  // Radians. The real moon is 0.0045: this one is a stage moon.
 uniform float moon_energy = 3.0;
 uniform float moon_halo = 0.10;
-uniform float star_energy = 1.7;
+uniform float star_energy = 2.7;
 uniform float milky_way = 0.5;
-uniform float cloud_cover = 0.36;  // 0 clear sky, 1 overcast.
+uniform float cloud_cover = 0.25;  // 0 clear sky, 1 overcast.
 uniform float cloud_energy = 1.0;
 
 float hash13(vec3 p) {

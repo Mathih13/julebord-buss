@@ -40,7 +40,7 @@ var high_scores := []
 var save_path := "user://highscores.json"  # tests/test_flow.gd points this elsewhere.
 var route := {}
 var curve := Curve3D.new()
-var stops := []  # {name, along, pos, count, wait, restock, beacon, label}
+var stops := []  # {name, along, pos, count, wait, restock, beacon}
 var items := []  # {kind, pos, node, active, respawn, side}
 var traffic := []  # {offset, node}
 var last_served := -1
@@ -440,7 +440,6 @@ func _reset_course() -> void:
 func _update_stop(stop: Dictionary) -> void:
 	var open: bool = stop["restock"] <= 0.0
 	stop["beacon"].visible = open
-	stop["label"].text = "%s\n%d passasjerer" % [stop["name"], stop["count"]] if open else ""
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -824,7 +823,10 @@ func _move_traffic(dt: float) -> void:
 		var side := _right_of(offset)
 		var pos: Vector3 = curve.sample_baked(offset) + side * 2.8 * car["way"]
 		car["node"].position = pos
-		car["node"].rotation = Vector3(0.0, atan2(-side.z, side.x) + (PI if car["way"] < 0.0 else 0.0), 0.0)
+		# Pitch only the visual node. Position and the hit test use the same route sample.
+		var rise := curve.sample_baked(offset + 2.0) - curve.sample_baked(offset - 2.0)
+		var pitch := atan2(rise.y, Vector2(rise.x, rise.z).length()) * float(car["way"])
+		car["node"].rotation = Vector3(pitch, atan2(-side.z, side.x) + (PI if car["way"] < 0.0 else 0.0), 0.0)
 		if _touches_bus(pos, 0.6):
 			car["cool"] = 12.0
 			_hit_car(car["node"], "trafikk")
@@ -937,12 +939,11 @@ func _update_hud() -> void:
 	hud["clock"].text = "%d" % ceili(rules.time_left) if playing else ""
 	hud["clock"].modulate = Color("ff5a5a") if rules.time_left <= 10.0 else Color.WHITE
 	hud["speed"].text = "%d km/t" % absf(bus.speed * 3.6) if playing else ""
-	# Only the next stop and close stops are labelled. All eleven at once are unreadable.
+	# The HUD projects a pin over the next open stop.
 	var next := _next_stop()
 	for stop in stops:
 		var is_next := is_same(stop, next)
 		var close: bool = bus.global_position.distance_to(stop["pos"]) < 200.0
-		stop["label"].visible = playing and (is_next or close)
 		people_view.show_stop(stop, is_next, close, playing)  # Beacon strength and the mood of the crowd.
 	var status := ""
 	if playing:

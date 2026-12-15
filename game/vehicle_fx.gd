@@ -22,9 +22,9 @@ const INDICATOR_ENERGY := 6.0
 const BLINKS_PER_SECOND := 1.4
 
 # ---- Real lights of the player bus ----
-const HEADLIGHT_ENERGY := 9.0
+const HEADLIGHT_ENERGY := 3.6
 const HEADLIGHT_RANGE := 75.0
-const HEADLIGHT_ANGLE := 34.0
+const HEADLIGHT_ANGLE := 41.0
 const HEADLIGHT_DIP := 5.0  # Degrees below level.
 const HEADLIGHT_COLOUR := Color("fff0d2")
 const HEADLIGHT_SHADOWS := true  # Cones, cars and people throw long shadows in the beam. One shadow map.
@@ -36,7 +36,7 @@ const CABIN_LIGHT_RANGE := 7.5
 const CABIN_LIGHT_COLOUR := Color("ffd9a0")
 
 # ---- Light you can see in the air: cones in front of the headlamps and halos around lamps ----
-const BEAM_STRENGTH := 1.0
+const BEAM_STRENGTH := 0.32
 const HALO_STRENGTH := 1.0
 
 # ---- Cabin ----
@@ -334,8 +334,9 @@ func setup(of_bus: Bus) -> void:
 	beam.light_energy = HEADLIGHT_ENERGY
 	beam.spot_range = HEADLIGHT_RANGE
 	beam.spot_angle = HEADLIGHT_ANGLE
-	beam.spot_attenuation = 0.7
-	beam.spot_angle_attenuation = 0.6
+	beam.spot_attenuation = 0.52
+	beam.light_specular = 0.12
+	beam.spot_angle_attenuation = 1.65
 	beam.rotation_degrees.x = -HEADLIGHT_DIP
 	beam.shadow_enabled = HEADLIGHT_SHADOWS
 	beam.position.y = 0.95

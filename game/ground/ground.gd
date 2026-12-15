@@ -28,11 +28,11 @@ const BANK_VISIBLE := 420.0  # Metres. Further away the banks are not drawn.
 # Roads.
 const ASPHALT_TINT := Color(0.55, 0.57, 0.62)
 const ASPHALT_TILE := 3.4
-const WET_AMOUNT := 0.6  # 0 = dry, 1 = wet everywhere.
+const WET_AMOUNT := 0.7  # 0 = dry, 1 = wet everywhere.
 const WET_ROUGHNESS := 0.16
 const WET_DARKEN := 0.6
-const FROST_AMOUNT := 0.5
-const PACKED_SNOW := 0.42  # 0 = bare road, 1 = mostly white.
+const FROST_AMOUNT := 0.35
+const PACKED_SNOW := 0.28  # 0 = bare road, 1 = mostly white.
 const PAINT_COLOUR := Color(0.82, 0.82, 0.78)  # Zebra crossings.
 const ZEBRA_BEFORE_STOP := 13.0  # Metres from a stop back to its zebra crossing.
 

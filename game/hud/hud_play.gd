@@ -7,6 +7,8 @@ const Icon := preload("res://hud/hud_icon.gd")
 const Digits := preload("res://hud/hud_digits.gd")
 const Led := preload("res://hud/hud_led.gd")
 
+var pin := preload("res://hud/hud_stop.gd").new()
+
 const MARGIN := 36.0
 const TOP := 28.0
 const SCORE_SIZE := Vector2(430, 150)
@@ -114,6 +116,8 @@ func setup(main: Node) -> void:
 	hud = main.hud
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(pin)
 	_build_score()
 	_build_chips()
 	_build_clock()
@@ -164,6 +168,7 @@ func update(dt: float) -> void:
 	var playing: bool = game.state == game.State.PLAY
 	offset = game.offset_now if playing else 0.0  # The game only tracks the offset while it plays.
 	next_stop = game._next_stop() if playing else game.stops[0]
+	pin.track(next_stop, game.camera)
 	_update_score(rules, dt)
 	_update_clock(rules)
 	_update_chips(rules, bus, dt)

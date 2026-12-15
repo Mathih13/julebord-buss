@@ -15,7 +15,7 @@ const GLOW := true
 const AURORA := true
 
 # ---- Northern lights ----
-const AURORA_ENERGY := 0.26
+const AURORA_ENERGY := 0.58
 const AURORA_NORTH := Vector2(0.0, -1.0)  # Map direction (x, z) of the middle of the display. -Z is north.
 
 # ---- Moon ----
@@ -42,9 +42,9 @@ const GLOW_BLOOM := 0.03
 const GLOW_THRESHOLD := 1.0
 
 # ---- Haze ----
-const FOG_COLOUR := Color(0.10, 0.15, 0.30)
-const FOG_DENSITY := 0.0011
-const FOG_SKY_BLEND := 0.6  # How much the haze takes the colour of the sky behind it.
+const FOG_COLOUR := Color(0.18, 0.26, 0.53)
+const FOG_DENSITY := 0.0015
+const FOG_SKY_BLEND := 0.38  # How much the haze takes the colour of the sky behind it.
 const FOG_MOON_SCATTER := 0.12
 const VOLUMETRIC_DENSITY := 0.004  # Only with VOLUMETRIC_FOG.
 
@@ -53,7 +53,7 @@ const LAMPS := true
 const LAMP_SPACING := 40.0  # Lamps stand at route offsets that are multiples of 40 m.
 const CENTRE_FROM := 4200.0  # Kvadraturen: lanterns in place of masts, and the festive garlands.
 const CENTRE_TO := 5300.0
-const LAMP_COLOUR := Color(1.0, 0.74, 0.46)  # Warm white masts.
+const LAMP_COLOUR := Color(1.0, 0.67, 0.39)  # Warm white masts.
 const LANTERN_COLOUR := Color(1.0, 0.64, 0.34)  # Amber lanterns in the centre.
 const LAMP_LIGHT_ENERGY := 10.0
 const LAMP_LIGHT_RANGE := 20.0
@@ -63,7 +63,7 @@ const LAMP_LIGHT_FADE_FROM := 170.0  # Real lights fade out between here ...
 const LAMP_LIGHT_FADE_LENGTH := 80.0  # ... and here. Past that only the glow dots and ground discs draw.
 const LAMP_LENS_ENERGY := 6.0
 const LAMP_HALO_RADIUS := 1.5
-const LAMP_HALO_ENERGY := 0.9
+const LAMP_HALO_ENERGY := 0.65
 const LAMP_POOL_RADIUS := 12.0
 const LAMP_POOL_ENERGY := 0.5
 
@@ -127,6 +127,12 @@ var _numbers := {}
 func setup(game: Node3D) -> void:
 	main = game
 	for arg in OS.get_cmdline_user_args():
+		if arg == "--quality=high":
+			_forced["volumetric"] = true
+			_forced["ssr"] = true
+		if arg == "--quality=low":
+			_off["ssao"] = true
+			_numbers["msaa"] = 0
 		if arg.begins_with("--sky-off="):
 			for part in arg.trim_prefix("--sky-off=").split(","):
 				_off[part] = true

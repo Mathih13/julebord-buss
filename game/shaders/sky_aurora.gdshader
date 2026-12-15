@@ -10,8 +10,8 @@ render_mode unshaded, blend_add, depth_draw_never, depth_test_default, cull_disa
 
 uniform float energy = 0.26;
 uniform float pace = 1.0;
-uniform vec3 foot_color : source_color = vec3(0.16, 1.0, 0.42);
-uniform vec3 top_color : source_color = vec3(0.50, 0.20, 0.95);
+uniform vec3 foot_color : source_color = vec3(0.06, 1.0, 0.83);
+uniform vec3 top_color : source_color = vec3(0.66, 0.15, 1.0);
 uniform vec2 north = vec2(0.0, -1.0);  // Map direction (x, z) of the middle of the display.
 varying vec3 direction;
 
@@ -38,7 +38,7 @@ float curtain_line(float east, float band, float time) {
 	float base = 3.6 + band * 2.4;
 	float wave = sin(east * (0.42 - band * 0.07) + band * 2.1 + time * 0.035) * 0.7;
 	wave += sin(east * (1.13 + band * 0.21) - time * 0.05 + band * 5.0) * 0.2;
-	return base + wave * (0.8 + band * 0.25);
+	return base + wave * (1.0 + band * 0.22);
 }
 
 void fragment() {
@@ -68,12 +68,12 @@ void fragment() {
 			rays = 0.45 + 1.9 * rays;
 			float patches = 0.12 + 0.88 * smoothstep(0.15, 0.9, noise1(along * 0.33 + time * 0.012 + band * 13.0));
 			float breath = 0.75 + 0.25 * sin(time * 0.11 + band * 2.0);
-			vec3 colour = mix(foot_color, top_color, smoothstep(0.25, 0.95, u));
+			vec3 colour = mix(foot_color, top_color, smoothstep(0.08, 0.65, u));
 			colour = mix(colour, vec3(0.85, 1.0, 0.75), smoothstep(0.06, 0.0, u) * 0.35);  // The foot is the brightest, a touch yellow.
 			sum += colour * body * rays * patches * breath * (1.0 - band * 0.22);
 		}
 		// The display fades to the east and west, and in the thick air of the horizon.
-		float window = smoothstep(0.55, 0.88, ahead / length(d.xz)) * smoothstep(0.02, 0.10, d.y);
+		float window = smoothstep(0.39, 0.76, ahead / length(d.xz)) * smoothstep(0.02, 0.10, d.y);
 		sum *= window;
 	}
 	ALBEDO = sum * energy;

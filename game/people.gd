@@ -1,6 +1,6 @@
 class_name People
 extends Node3D
-## PEOPLE module: the stops (beacon, label, shelter, passengers), the course items and their effects.
+## PEOPLE module: the stops (beacon, shelter, passengers), the course items and their effects.
 ## `main.gd` calls in from `_build_course`, `_item_node`, the stop loop of `_update_hud`, `_board`,
 ## `_launch`, `_knock` and `_take`. Everything per frame runs in `_process` here.
 ## The models come from `tools/build_people.py`. Their material names are roles, see `_make_materials`.
@@ -254,17 +254,6 @@ func build_stop(stop: Dictionary, index: int) -> void:
 	beacon.add_child(beam)
 	main.add_child(beacon)
 	stop["beacon"] = beacon
-
-	var label := Label3D.new()
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.fixed_size = true
-	label.pixel_size = 0.0012
-	label.font_size = 40
-	label.outline_size = 12
-	label.position = stop["pos"] + Vector3.UP * 12.0
-	main.add_child(label)
-	stop["label"] = label
 
 	var shelter := _model("shelter")
 	add_child(shelter)
