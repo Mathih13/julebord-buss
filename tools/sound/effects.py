@@ -142,7 +142,31 @@ def loops(rng):
             save("crowd.ogg", wrap(voices))
 
 
+def course():
+    # Ticket reader, folding doors, a tumbling tower and sleigh runners.
+    rng = np.random.default_rng(210)
+    t = time(.85)
+    for name, notes in [("pass", [78, 85, 90]), ("express", [86, 86, 93]), ("warning", [74, 69])]:
+        x = t * 0
+        for i, note in enumerate(notes):
+            lay(x, .10 * i, instrument("bell", note, 270))
+            lay(x, .10 * i, instrument("keys", note - 12, 190), .6)
+        if name == "express":
+            x += noise(rng, t, 1200, 6500) * np.exp(-9 * np.abs(t - .28)) * .46
+        save(name + ".wav", x)
+    x = t * 0
+    for i in range(4):
+        thud = np.sin(phase((240 - 39 * i) * (1 + np.exp(-21 * t))))
+        lay(x, i * .12, (thud + noise(rng, t, 250, 2100)) * np.exp(-20 * t) * fade(t))
+    save("luggage.wav", x)
+    x = noise(rng, t, 900, 5200) * np.exp(-5 * t)
+    for i in range(5):
+        lay(x, .09 * i, instrument("sleigh", i, 340))
+    save("sled.wav", x * fade(t))
+
+
 def build():
+    course()
     rng = np.random.default_rng(1729)
     cues()
     hits(rng)
