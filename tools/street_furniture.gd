@@ -15,7 +15,9 @@ const RUNS := [
 	[365, 432, 9, 2.2, "stone"],
 	[443, 582, -8, 0.9, "rail"],
 	[505, 607, 9, 0.85, "rail"],
-	[612, 754, -9, 2.4, "stone"],
+	[586, 690, -7.6, 1.0, "rail"],
+	[607, 695, 7.6, 1.0, "rail"],
+	[745, 839, -7.6, 1.0, "rail"],
 	[823, 856, 10, 3.6, "stone"],
 	[1626, 1666, -11, 4, "stone"],
 	[1655, 1715, 9, 0.85, "rail"],
@@ -121,14 +123,35 @@ func build(builder: SceneTree, route: Dictionary) -> void:
 	for i in route.path.size():
 		points.append(Vector3(route.path[i][0], route.heights[i] + 0.1, route.path[i][1]))
 	_islands()
+	# Red cabinet before the Trekanten bay, clear of the shelter.
+	var cabinet := _frame(773, 8.7)
+	bake._at(cabinet.origin, cabinet.basis, 225)
+	bake._box(Vector3(0, 0.92, 0), Vector3(0.93, 2.4, 0.52), Color("ca4227"))
+	bake._box(Vector3(0, 2.16, 0), Vector3(1.02, 0.13, 0.65), SNOW)
+	bake._box(Vector3(0, 1.59, 0.28), Vector3(0.46, 0.58, 0.06), SILVER)
+	# Vesterbrua and the Vige ramp. Offsets on clear verges, deck heights
+	# from the upper mesh. The flared heads sit just inside the soffit.
+	for pier in [[3370, 10, 6.6], [3408, 13, 6.9], [3576, -13, 10.5], [3660, -12, 12.7], [10345, 10, 8.5]]:
+		_flared_pier(pier[0], pier[1], pier[2])
 	for row in RUNS:
 		_run(row[0], row[1], row[2], row[3], row[4])
 	for row in GANTRIES:
 		_gantry(row[0], row[1], row[2])
 	for s in SIGNALS:
 		_signal(s)
-	for s in [278, 431, 3418, 3570, 7244, 7928, 8308, 12260, 13035, 14311, 15600, 15748, 15996, 16298, 16444]:
+	for s in [278, 431, 696, 3418, 3570, 7244, 7928, 8308, 12260, 13035, 14311, 15600, 15748, 15996, 16298, 16444]:
 		_yield_sign(s)
+
+
+func _flared_pier(m: int, x: float, deck: float) -> void:
+	var t := _frame(m, x)
+	bake._at(t.origin, t.basis, 470)
+	var cap := deck - 0.88
+	var stone := Color("87909d")
+	bake._box(Vector3(0, cap * 0.5 - 1.0, 0), Vector3(1.6, cap + 2.0, 1.75), stone)
+	bake._box(Vector3(0, cap, 0), Vector3(4.3, 0.51, 2.04), stone)
+	for side in [-1, 1]:
+		bake._bar(Vector3(side * 0.48, cap - 2.3, 0), Vector3(side * 1.68, cap - 0.12, 0), 0.85, 1.72, stone)
 
 
 func _point(m: float) -> Vector3:

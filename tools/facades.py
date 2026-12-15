@@ -23,24 +23,24 @@ TYPES = (
     "panel",
     "brickblock",
 )
-COLOURS = dict(
-    white="eeeae1",
-    cream="e9d8b7",
-    sand="cbb899",
-    red="973c30",
-    brick="ac5441",
-    ochre="d7974e",
-    slate="50575e",
-    blue="536b82",
-    pearl="c8ced1",
-    graphite="353c44",
-    olive="808155",
-    grey="949595",
-    pink="e5bcae",
-    mint="c1d6cc",
-    brown="794c40",
-    steel="637382",
-)
+COLOURS = {
+    "white": "eeeae1",
+    "cream": "e9d8b7",
+    "sand": "cbb899",
+    "red": "973c30",
+    "brick": "ac5441",
+    "ochre": "d7974e",
+    "slate": "50575e",
+    "blue": "536b82",
+    "pearl": "c8ced1",
+    "graphite": "353c44",
+    "olive": "808155",
+    "grey": "949595",
+    "pink": "e5bcae",
+    "mint": "c1d6cc",
+    "brown": "794c40",
+    "steel": "637382",
+}
 with Path(__file__).with_name("facades.csv").open() as source:
     OVERRIDES = {int(row["osm"]): row for row in csv.DictReader(source)}
 
@@ -76,7 +76,7 @@ def schedule(osm, tags, poly, roof, paint, seed, chainage):
         height = float(row["eave"])
         roof = dict(roof, eave=height, ridge=height + max(0, roof["ridge"] - roof["eave"]))
     if row.get("roof") == "flat":
-        roof = dict(eave=roof["eave"], ridge=0)
+        roof = {"eave": roof["eave"], "ridge": 0}
     try:
         floors = int(row.get("floors") or tags.get("building:levels", ""))
     except ValueError:
