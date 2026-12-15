@@ -116,6 +116,7 @@ The city and route are built from open data:
 - **Elevation data** © [Kartverket](https://www.kartverket.no/) ([hoydedata.no](https://hoydedata.no/)), available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Downloaded by `tools/fetch_elevation.py`.
 - **Route and stop data** from [Entur](https://developer.entur.org/) (national GTFS feed), available under the [Norwegian Licence for Open Government Data (NLOD) 2.0](https://data.norge.no/nlod/en/2.0). Extracted by `tools/extract_route.py`.
 - **3D road network** © [Statens vegvesen, Nasjonal vegdatabank](https://dataut.vegvesen.no/dataset/nasjonal-vegdatabank) (NLOD). The build matches road segments to NVDB heights, fits junctions together and checks bridges and tunnels independently of the terrain.
+- **Street survey** © [Statens vegvesen, Vegbilder](https://dataut.vegvesen.no/nb/dataset/vegbilder) (NLOD), 2018–2025. Our camera index, building interpretations and roadside models use these references. An additional [view from the west of Henrik Wergelands gate](https://commons.wikimedia.org/wiki/File:Henrik_Wergelands_gate_Kristiansand.jpg) (CC BY-SA 4.0) and earlier Commons references are listed in [CITY.md](credits/CITY.md#street-survey). No street photos ship with the game.
 
 ### Rebuilding Kristiansand
 
@@ -130,7 +131,12 @@ uv run --script tools/audit_city.py --out /tmp/city-audit
 godot --headless --path game --import
 godot --headless --path game --script ../tools/sky_roadside.gd
 godot --headless --path game --script ../tools/nature_bake.gd
+godot --headless --path game --import
+godot --headless --path game --script ../tools/build_winter.gd
+godot --headless --path game --script ../tools/groves.gd
 ```
+
+The [street survey](credits/CITY.md#street-survey) can be replayed separately. The normal build needs no images or image-service access.
 
 The audit raycasts the exported mesh at one-metre intervals on three driving lines and at mapped crossings. Pass `--before /path/to/old.glb` to produce orthographic comparisons with the previous city and the laser surface. See [city data and verification notes](credits/CITY.md).
 
