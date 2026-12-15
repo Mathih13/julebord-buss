@@ -112,7 +112,8 @@ func _draw() -> void:
 			var end := root + size * ray * (0.09 + 0.018 * (i % 5))
 			draw_colored_polygon(PackedVector2Array([root, end + width, end - width]),
 				Color(tint.lightened(0.46), rush * 0.53 * sin(phase * PI)))
-	if pulse <= 0.0:
+	# A subpixel star is degenerate once projected onto a large canvas.
+	if pulse < 0.025:
 		return
 	var centre: Vector2 = game.camera.unproject_position(game.bus.global_position + Vector3.UP * 1.52)
 	var t := 1.0 - pulse
@@ -134,4 +135,6 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([pos, tail + across, tail - across]), ink)
 		else:
 			var extent := Vector2.ONE * (32.0 + 39.0 * (i % 2)) * sqrt(pulse)
-			Icon.paint(self, "star", Rect2(pos - extent * 0.5, extent), ink)
+			draw_set_transform(pos)
+			Icon.paint(self, "star", Rect2(-extent * 0.5, extent), ink)
+			draw_set_transform(Vector2.ZERO)

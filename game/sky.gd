@@ -556,7 +556,7 @@ func _build_lamps() -> void:
 			light.light_color = colour
 			light.light_energy = LAMP_LIGHT_ENERGY if style == "mast" else LANTERN_LIGHT_ENERGY
 			light.omni_range = LAMP_LIGHT_RANGE if style == "mast" else LANTERN_LIGHT_RANGE
-			light.light_specular = 1.0
+			light.light_specular = 0.42
 			light.shadow_enabled = false
 			light.distance_fade_enabled = true
 			light.distance_fade_begin = LAMP_LIGHT_FADE_FROM

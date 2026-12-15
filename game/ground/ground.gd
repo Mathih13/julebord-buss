@@ -29,7 +29,7 @@ const BANK_VISIBLE := 420.0  # Metres. Further away the banks are not drawn.
 const ASPHALT_TINT := Color(0.55, 0.57, 0.62)
 const ASPHALT_TILE := 3.4
 const WET_AMOUNT := 0.7  # 0 = dry, 1 = wet everywhere.
-const WET_ROUGHNESS := 0.16
+const WET_ROUGHNESS := 0.26
 const WET_DARKEN := 0.6
 const FROST_AMOUNT := 0.35
 const PACKED_SNOW := 0.28  # 0 = bare road, 1 = mostly white.
@@ -72,10 +72,10 @@ func dress(city: Node3D, route: Dictionary) -> void:
 		Bake.bake_edges(city, route)
 	if not Bake.is_baked(city):
 		push_warning("GROUND: city.glb was imported without the data of ground_bake.gd version %d. The city keeps its old look. Reimport city.glb (delete game/.godot/imported/city.glb-*)." % Bake.VERSION)
+	preload("res://ground/tunnel_cut.gd").prepare(city, route)
 	if not ENABLED or args.has("--ground-off") or not Bake.is_baked(city):
 		_dress_plain(city)
 		return
-	preload("res://ground/tunnel_cut.gd").prepare(city, route)
 	add_child(preload("res://assets/winter.scn").instantiate())
 	var noise: Texture2D = load("res://ground/ground_noise.png")
 	var snow_nor: Texture2D = _texture("snow_02", "nor.jpg")
@@ -138,14 +138,18 @@ func _dress_plain(city: Node3D) -> void:
 	city_material.shader = load("res://city.gdshader")
 	var plain_material: ShaderMaterial = city_material.duplicate()
 	plain_material.set_shader_parameter("windows", false)
+	var terrain_material: ShaderMaterial = plain_material.duplicate()
+	terrain_material.set_shader_parameter("terrain", true)
 	for mesh in city.find_children("*", "MeshInstance3D", true, false):
 		var is_building: bool = String(mesh.name).begins_with("buildings")
 		mesh.material_override = city_material if is_building else plain_material
+		if String(mesh.name).begins_with("ground"):
+			mesh.material_override = terrain_material
 		mesh.visible = not String(mesh.name).begins_with("edges")
 
 
 ## A strip texture for the road shader: for each 8 m of the route, the route metres of the nearest zebra crossing.
-## One lookup then tells a road pixel how far it is from a crossing.
+## Green stores route elevation so an overpass does not inherit markings from a lower road.
 func _zebras(route: Dictionary) -> ImageTexture:
 	var crossings := PackedFloat32Array()
 	for stop in route["stops"]:

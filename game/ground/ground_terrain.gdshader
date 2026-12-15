@@ -4,6 +4,7 @@ render_mode diffuse_lambert_wrap;
 // Normals are smooth (ground_bake.gd). All patterns come from the world position, so nothing tiles by the chunk.
 
 #include "ground_common.gdshaderinc"
+#include "tunnel_cut.gdshaderinc"
 
 uniform sampler2D rock_ar : source_color, repeat_enable, filter_linear_mipmap_anisotropic;  // Albedo, roughness in alpha.
 uniform sampler2D rock_nor : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -22,9 +23,7 @@ void vertex() {
 }
 
 void fragment() {
-	// Tunnel width 18 m, roof 7 m above deck. Leave a small overlap in
-	// the walls for the error between the 10 m path and 5 m deck samples.
-	if (UV2.x > 0.999 && UV.y > 0.02 && UV.y < 7.25 && abs(UV.x) < 9.25) {
+	if (inside_tunnel(UV, UV2.x)) {
 		discard;
 	}
 	vec3 n = normalize(world_normal);

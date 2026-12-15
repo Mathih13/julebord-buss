@@ -11,6 +11,11 @@ uniform float arrow_energy = 0.9;  // Extra brightness of the arrows.
 uniform float arrow_spacing = 10.0;  // Metres.
 uniform float arrow_speed = 5.0;  // Metres per second.
 
+void vertex() {
+	// Keep the ribbon above the interpolation error between road triangles on slopes.
+	VERTEX.y += 0.085;
+}
+
 void fragment() {
 	float across = abs(UV.x - 0.5) * 2.0;
 	float soft = fwidth(UV.x) * 2.0;
