@@ -61,6 +61,9 @@ var streak_chip: Dictionary
 var streak_icon: Control
 var streak_count: Label
 var streak_seen := 0
+var signs := preload("res://course/signs.gd").new()
+var pass_chip: Dictionary
+var express_chip: Dictionary
 var double_chip: Dictionary
 var turbo_chip: Dictionary
 var boost_full := 0.0
@@ -122,6 +125,9 @@ func setup(main: Node) -> void:
 	hud["action"] = action
 	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(pin)
+	signs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	signs.game = game
+	add_child(signs)
 	_build_score()
 	_build_chips()
 	_build_clock()
@@ -160,7 +166,7 @@ func begin_round() -> void:
 	brake_frame.visible = false
 	lamps.visible = false
 	count_label.visible = false
-	for chip in [double_chip, turbo_chip]:
+	for chip in [double_chip, turbo_chip, pass_chip, express_chip]:
 		chip["on"] = false
 		chip["root"].visible = false
 	update(0.0)
@@ -173,6 +179,7 @@ func update(dt: float) -> void:
 	offset = game.offset_now if playing else 0.0  # The game only tracks the offset while it plays.
 	next_stop = game._next_stop() if playing else game.stops[0]
 	pin.track(next_stop, game.camera)
+	signs.queue_redraw()
 	_update_score(rules, dt)
 	_update_clock(rules)
 	_update_chips(rules, bus, dt)
@@ -264,7 +271,9 @@ func _build_chips() -> void:
 	streak_count = Style.label("x1", Style.display(), 36, Style.MUTED)
 	streak_count.custom_minimum_size.x = 50
 	_fill_chip(streak_chip["body"], [streak_icon, Style.label("Rekke", Style.bold(), 28), streak_count])
-	double_chip = _timed(column, Style.GOLD, "star", "DOBBEL POENG")
+	double_chip = _timed(column, Style.GOLD, "star", "2× PÅ STOPP")
+	pass_chip = _timed(column, Color("ff77bb"), "heart", "REKKEVERN")
+	express_chip = _timed(column, Color("54eaff"), "stop", "BREMS TIL 55 KM/T")
 	turbo_chip = _timed(column, Style.ORANGE, "bolt", "TURBO")
 
 
@@ -325,6 +334,8 @@ func _update_chips(rules: Rules, bus: Bus, dt: float) -> void:
 		if grew:
 			_pop_chip(streak_chip)
 	_timed_chip(double_chip, rules.double_left, Rules.DOUBLE_SECONDS)
+	_timed_chip(pass_chip, rules.pass_left, Rules.PASS_SECONDS)
+	_timed_chip(express_chip, rules.express_left, Rules.EXPRESS_SECONDS)
 	if bus.boost_left > boost_last + 0.05:
 		boost_full = bus.boost_left
 	boost_last = bus.boost_left
