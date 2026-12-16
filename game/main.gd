@@ -13,6 +13,8 @@ const TURBO_METER_WIDTH := 480.0
 const TURBO_COLOURS := [Color("6a7488"), Color("4fb7ff"), Color("ff9a3d"), Color("ff4fd8")]
 const TURBO_NAMES := ["", "Mini-turbo", "Super-turbo", "Ultra-turbo"]
 const LINED_UP_DEGREES := 20.0
+const ANY_DEVICE := -1
+const RESULTS_LOCK := 1.5  # A driver who still holds the drift button must not skip the results.
 const CAMERA_HEIGHT := 4.6
 const CAMERA_BACK := 10.0
 const CAMERA_LOOK := 7.0
@@ -36,6 +38,8 @@ var round_clock := 0.0  # Elapsed driving time, independent of bonus seconds.
 var countdown := 3.0
 var last_beep := 0
 var shake := 0.0
+var pad := preload("res://gamepad.gd").new()  # Menus, horn and rumble on a gamepad.
+var results_age := 0.0
 var chatter := preload("res://chatter/chatter.gd").new()  # Speech bubbles and jokes.
 var confetti: GPUParticles3D
 var sparks: GPUParticles3D
@@ -68,7 +72,9 @@ func _ready() -> void:
 	_build_world()
 	_build_course()
 	add_child(audio)  # SOUND module: vehicles, music, announcements and mix.
+	add_child(pad)
 	_build_hud()
+	pad.setup(self)
 	add_child(chatter)
 	chatter.setup(self)
 	_show_name_entry()
@@ -118,9 +124,8 @@ func _setup_input() -> void:
 	var space := InputEventKey.new()
 	space.physical_keycode = KEY_SPACE
 	InputMap.action_add_event("handbrems", space)
-	var pad := InputEventJoypadButton.new()
-	pad.button_index = JOY_BUTTON_A
-	InputMap.action_add_event("handbrems", pad)
+	for button in [JOY_BUTTON_A, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		_bind_button("handbrems", button)
 	for action in binds:
 		InputMap.add_action(action, 0.15)
 		for code in binds[action].slice(0, 2):
@@ -129,6 +134,7 @@ func _setup_input() -> void:
 			InputMap.action_add_event(action, key)
 		if binds[action].size() > 2:
 			var axis := InputEventJoypadMotion.new()
+			axis.device = ANY_DEVICE
 			axis.axis = binds[action][2]
 			axis.axis_value = 1.0
 			InputMap.action_add_event(action, axis)
@@ -136,7 +142,17 @@ func _setup_input() -> void:
 		var stick := InputEventJoypadMotion.new()
 		stick.axis = JOY_AXIS_LEFT_X
 		stick.axis_value = pair[1]
+		stick.device = ANY_DEVICE
 		InputMap.action_add_event(pair[0], stick)
+	_bind_button("venstre", JOY_BUTTON_DPAD_LEFT)
+	_bind_button("hoyre", JOY_BUTTON_DPAD_RIGHT)
+
+
+func _bind_button(action: String, button: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.device = ANY_DEVICE
+	InputMap.action_add_event(action, event)
 
 
 func _model(model_name: String) -> Node3D:
@@ -401,7 +417,7 @@ func _update_stop(stop: Dictionary) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if state == State.RESULTS and event.is_action_pressed("ui_accept"):
-		_show_name_entry()
+		_next_team()
 	if state == State.SELECT:
 		if event.is_action_pressed("ui_left"):
 			_pick_vehicle(selected_vehicle - 1)
@@ -410,14 +426,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("ui_accept"):
 			_confirm_vehicle()
 		elif event.is_action_pressed("ui_cancel"):
-			hud["select"].visible = false
-			_show_name_entry()
+			_leave_select()
 		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if state == State.PLAY and event.physical_keycode == KEY_H:
-		audio.cue("horn")
-		chatter.remark("horn")
+		_honk()
 	if event.physical_keycode == KEY_F11:
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -425,6 +439,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		_recover()
 	elif (state == State.PLAY or state == State.COUNTDOWN) and event.physical_keycode == KEY_ESCAPE:
 		_abort_round()
+
+
+func _honk() -> void:
+	audio.cue("horn")
+	chatter.remark("horn")
+
+
+func _leave_select() -> void:
+	hud["select"].visible = false
+	_show_name_entry()
+
+
+func _next_team() -> void:
+	if results_age > RESULTS_LOCK:
+		_show_name_entry()
 
 
 ## Puts the bus back on the route, facing forward. Costs only the time lost.
@@ -464,6 +493,8 @@ func _physics_process(dt: float) -> void:
 				audio.cue("go")
 		State.PLAY:
 			_play(dt)
+		State.RESULTS:
+			results_age += dt
 	audio.tick(dt)
 	shake = maxf(shake - dt * 3.0, 0.0)
 	if state == State.SELECT:
@@ -524,6 +555,7 @@ func _on_drift_ended(seconds: float, cancelled: bool) -> void:
 	if result["level"] == 0:
 		return
 	bus.boost_left = maxf(bus.boost_left, result["boost"])
+	pad.rumble(0.5, 0.15 * result["level"], 0.18)
 	audio.turbo(result, lined_up)
 	var text: String = TURBO_NAMES[result["level"]]
 	if result["points"] > 0:
@@ -599,6 +631,7 @@ func _serve(index: int) -> void:
 	var title: String = "Perfekt stopp!" if precise else stop.name
 	_flash("%s  +%d  (x%d)" % [title, gained, rules.streak], GOLD)
 	audio.board(stop["count"])
+	pad.rumble(0.4, 0.0, 0.15)
 	bus.squash()
 	_pop(stop["pos"] + Vector3.UP * 3.0)
 	hud["action"].burst("board")
@@ -637,6 +670,7 @@ func _touches_bus(point: Vector3, pad: float) -> bool:
 ## A car always flies. It only costs the driver when the bus is not ramming.
 func _hit_car(node: Node3D, what: String) -> void:
 	_launch(node)
+	pad.rumble(0.6, 0.7, 0.25)
 	audio.car(node, bus.rams_cars())
 	if bus.rams_cars():
 		_say("rammed", node)
@@ -677,6 +711,7 @@ func _on_landed(seconds: float) -> void:
 	bus.squash(0.32)
 	hud["action"].burst("land")
 	shake = 0.4
+	pad.rumble(0.3, 0.8, 0.22)
 	_pop(bus.global_position + Vector3.UP)
 	audio.cue("land")
 
@@ -734,6 +769,7 @@ func _on_hit_wall(what := "vegg") -> void:
 		if what == "vegg":
 			audio.cue("crash")
 		shake = 0.8
+		pad.rumble(0.8, 1.0, 0.4)
 		bus.squash(0.3)
 		hud["action"].burst("crash")
 		_pop(bus.global_position + Vector3.UP * 2.0)
@@ -747,6 +783,7 @@ func _log_crash(what: String, saved: bool) -> void:
 
 func _end_round() -> void:
 	state = State.RESULTS
+	results_age = 0.0
 	bus.throttle = 0.0
 	bus.steer = 0.0
 	audio.results()

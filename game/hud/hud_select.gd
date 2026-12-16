@@ -19,6 +19,7 @@ var card: Panel
 var arrows := []  # Left and right.
 var dots: Control
 var picked := -1
+var keys: HBoxContainer
 
 
 func setup(main: Node) -> void:
@@ -89,16 +90,26 @@ func setup(main: Node) -> void:
 	hud["select_bars"] = bars
 
 	# "Piltaster: velg     Enter: kjør     Esc: tilbake", with the keys as pictures.
-	var keys := Style.row(10)
+	keys = Style.row(10)
 	keys.alignment = BoxContainer.ALIGNMENT_CENTER
-	for group in [[["left", "right"], "velg"], [["Enter"], "kjør"], [["Esc"], "tilbake"]]:
-		for key in group[0]:
-			keys.add_child(Style.keycap("", 48.0, key) if key in ["left", "right"] else Style.keycap(key, 48.0))
-		keys.add_child(Style.label(group[1], Style.text(), 28))
-		keys.add_child(Style.spacer(16))
 	keys.position = Vector2(20, CARD_SIZE.y - 86.0)
 	keys.size = Vector2(CARD_SIZE.x - 20.0, 50)
 	card.add_child(keys)
+	_show_keys()
+	main.pad.changed.connect(_show_keys)
+
+
+func _show_keys() -> void:
+	for child in keys.get_children():
+		child.queue_free()
+	var pad: Node = game.pad
+	for key in ["left", "right"]:
+		keys.add_child(Style.keycap("", 48.0, key))
+	keys.add_child(Style.label("velg", Style.text(), 28))
+	for pair in [["a", "Enter", "kjør"], ["b", "Esc", "tilbake"]]:
+		keys.add_child(Style.spacer(16))
+		keys.add_child(pad.cap(pair[0], 48.0) if pad.active else Style.keycap(pair[1], 48.0))
+		keys.add_child(Style.label(pair[2], Style.text(), 28))
 
 
 ## Called when the select screen comes up.

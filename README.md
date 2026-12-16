@@ -65,6 +65,20 @@ Notes:
 - The nature bake checks final prop positions against stop zones. Run `godot --headless --path game --script ../tools/nature_bake.gd -- --verify` to check the saved positions.
 - `tools/build_models.py` is superseded and stops with a message. `person_a.glb` to `person_d.glb` are not used.
 
+## Controls
+
+| | Keyboard | Gamepad (Xbox / PlayStation) |
+|---|---|---|
+| Gas, brake | W, S or arrows | RT, LT / R2, L2 |
+| Steer | A, D or arrows | Left stick or D-pad |
+| Drift | Space + steering | A / Cross, or a shoulder button, + steering |
+| Horn | H | X / Square |
+| Back on the road | R | Y / Triangle |
+| Leave the round | Esc | View / Share |
+| Menus | Arrows, Enter, Esc | Stick or D-pad, A / Cross, B / Circle |
+
+On a gamepad, write the team name with the stick: up and down change the letter, right adds one and left deletes. X / Square gives a random name from `teams` in `game/chatter/jokes.json`. The help on the screen follows the device that was used last. Connect the gamepad before or during the game.
+
 ## Jokes
 
 Passengers speak in text bubbles only. The lines are in `game/chatter/jokes.json`, and the game reads the file at start. Add a text, or a list of texts for a conversation. `stops` holds jokes for one stop, `places` holds jokes for a stretch of the route in metres, and `chat` is the small talk between stops.

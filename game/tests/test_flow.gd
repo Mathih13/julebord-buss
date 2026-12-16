@@ -61,7 +61,7 @@ func _initialize() -> void:
 	main.chatter.say("missed", main.bus, "Rådhuset")
 	assert(main.chatter.bubbles.back().label.words.text == "Da blir det kommunestyresak!", "a missed passenger speaks for that stop")
 	for kind in main.chatter.jokes:
-		if kind not in ["stops", "places"]:
+		if kind not in ["stops", "places", "teams"]:
 			for i in main.chatter.jokes[kind].size() + 1:
 				main.chatter.say(kind, main.bus)
 	assert(main.chatter.bubbles.size() == 1, "one speaker has one bubble")

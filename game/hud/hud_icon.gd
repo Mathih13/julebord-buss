@@ -107,6 +107,15 @@ static func paint(item: CanvasItem, icon: String, box: Rect2, tint: Color, ink :
 			var head := PackedVector2Array([box.position + box.size * Vector2(0.42, 0.4), box.position + box.size * Vector2(0.22, 0.58),
 				box.position + box.size * Vector2(0.42, 0.76)])
 			item.draw_polyline(head, tint, unit * 0.11, true)
+		"cross":
+			item.draw_line(box.position, box.end, tint, unit * 0.16, true)
+			item.draw_line(box.position + Vector2(unit, 0), box.position + Vector2(0, unit), tint, unit * 0.16, true)
+		"circle":
+			item.draw_arc(middle, unit * 0.46, 0.0, TAU, 32, tint, unit * 0.15, true)
+		"square":
+			item.draw_rect(box.grow(-unit * 0.04), tint, false, unit * 0.15, true)
+		"triangle":
+			Style.stroke(item, _shape([[0.5, 0.02], [1.0, 0.9], [0.0, 0.9]], box), tint, unit * 0.14)
 		"left":
 			Style.fill(item, _shape(TRIANGLE, box), tint)
 		"right":
