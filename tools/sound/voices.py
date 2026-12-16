@@ -1,4 +1,4 @@
-"""Bake the announcer and short passenger lines. No speech engine is shipped."""
+"""Bake the announcer. Passengers only speak in text bubbles. No speech engine is shipped."""
 
 import hashlib
 import json
@@ -10,7 +10,7 @@ import onnxruntime
 from piper_tts import PiperVoice, SynthesisConfig
 from scipy.signal import resample_poly
 
-from .studio import OUT, RATE, band, fade, save, time, unit
+from .studio import OUT, RATE, band, fade, save, time
 
 MODEL = (
     "https://huggingface.co/rhasspy/piper-voices/resolve/"
@@ -40,20 +40,6 @@ SPOKEN = {
     "Skibåsen": "[[ʃˈiːbˌoːsən]]",
     "Sørlandstunet": "Sørlands tunet",
 }
-# A little varispeed to give callers different characters.
-CALLS = {
-    "wait0": ("Her borte!", 1.15),
-    "wait1": ("Har du plass til en ski?", 0.95),
-    "thanks0": ("Takk, sjåfør!", 1.09),
-    "thanks1": ("God jul til alle!", 0.965),
-    "miss0": ("Hei, du glemte oss!", 0.985),
-    "miss1": ("Vent på meg!", 1.13),
-    "ouch0": ("Å nei, kaffen min!", 1.06),
-    "ouch1": ("Oi, oi, oi!", 0.88),
-    "fly": ("Jeg ser huset mitt!", 1.12),
-    "santa": ("Ho, ho, ho. God jul til alle!", 0.94),
-    "slide": ("Hold dere fast!", 1.05),
-}
 
 
 def build(cache):
@@ -74,12 +60,9 @@ def build(cache):
         chunks = voice.synthesize(line, cfg)
         x = np.concatenate([chunk.audio_float_array for chunk in chunks])
         x = resample_poly(x, 640, round(441 * speed))
-        if file.startswith("stop"):
-            # Small PA speaker, early reflection from the bus windows.
-            x = np.tanh(band(x, 380, 3900) * 2.3)
-            x = np.pad(x, (0, 1240)) + 0.15 * np.pad(x, (1240, 0))
-        else:
-            x = np.tanh(unit(band(x, 140, 7200)) * 2.1)
+        # Small PA speaker, early reflection from the bus windows.
+        x = np.tanh(band(x, 380, 3900) * 2.3)
+        x = np.pad(x, (0, 1240)) + 0.15 * np.pad(x, (1240, 0))
         voiced = np.flatnonzero(abs(x) > 0.024)
         x = x[max(0, voiced[0] - 850) : voiced[-1] + 2300]
         save("voice/" + file + ".ogg", x * fade(time(len(x) / RATE)), peak=0.82)
@@ -93,5 +76,3 @@ def build(cache):
         record(file, "Neste stopp, " + SPOKEN.get(name, name) + ".", 1.07)
         names[name] = file
     (OUT / "voice/index.json").write_text(json.dumps(names, ensure_ascii=False, indent=2) + "\n")
-    for file, args in CALLS.items():
-        record(file, *args)

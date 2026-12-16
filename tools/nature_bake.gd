@@ -104,6 +104,7 @@ func _initialize() -> void:
 		return
 	_read_lamps()
 	_set_pieces()
+	_avenues()
 	_laser_trees()
 	_roadside()
 	_infill()
@@ -423,6 +424,13 @@ func _fit_tree(x: float, z: float, y: float, height: float, force: int) -> Array
 			if _in_tunnel(s) and absf(near[1]) < 14.0:
 				_no("tree at a tunnel mouth")
 				return []
+	# No evergreen infill across the exposed commercial forecourts or
+	# between the ferry terminal and the railway station.
+	if not near.is_empty() and ((s > 3690 and s < 4130) or (s > 15420 and s < 16620)) and absf(near[1]) < 32:
+		if force in [0,1]:
+			return []
+		if force < 0:
+			force = 2
 	var kind := force if force >= 0 else _species(x, z, height, s, near.is_empty(), room, inside)
 	var width := _crown(x, z, height, kind)
 	if kind == 0:
@@ -880,3 +888,24 @@ func _verify() -> void:
 				if on_deck[near[0]] == 1 and absf(near[1]) < 12.0:
 					bad["prop on bridge"] += 1
 	print("REPORT nature verify: %d trees, %d props, problems %s" % [list.size() / 6, total, bad])
+
+## Pollarded avenues at Lund, Oddemarka and the campus, with shorter rows on
+## the central reservation and by the mall. Respect the normal shelter exclusions.
+func _avenues() -> void:
+	var count := 0
+	for row in [[4600,4900,-10,16],[4775,4870,10,15],[6040,6290,-10,13],
+			[6270,6520,-11,12],[6620,7000,-12,14],[6670,7050,12,13],
+			[7070,7180,-13,15],[16060,16185,-12,15],[16340,16510,13,18]]:
+		for m in range(row[0],row[1],row[3]):
+			var s: float = m*length/float(route.length_m)
+			var i := roundi(s/STEP)
+			var p: Vector3 = curve.sample_baked(s) + rights[i]*float(row[2])
+			var y := _ground_y(p.x,p.z,p.y,5)
+			if is_nan(y) or absf(y-p.y)>1.8:
+				continue
+			var fit := _fit_tree(p.x,p.z,y,8.5+1.8*sin(m),3)
+			if fit.is_empty():
+				continue
+			_tree(Vector3(p.x,y,p.z),fit[0],fit[1],3)
+			count += 1
+	print("Avenue trees: ",count)

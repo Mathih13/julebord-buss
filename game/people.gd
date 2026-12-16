@@ -1,9 +1,8 @@
 class_name People
 extends Node3D
 ## PEOPLE module: the stops (beacon, shelter, passengers), the course items and their effects.
-## `main.gd` calls in from `_build_course`, `_item_node`, the stop loop of `_update_hud`, `_board`,
-## `_launch`, `_knock` and `_take`. Everything per frame runs in `_process` here.
-## The models come from `tools/build_people.py`. Their material names are roles, see `_make_materials`.
+## main.gd owns stop and throw events. course/course.gd dresses items and calls taken().
+## Both build_people.py and build_course_models.py use the roles from _make_materials.
 
 # ------------------------------------------------------------------------------------------ tunables
 const ENABLED := true  # False hides everything this module draws and stops its per-frame work. For cost checks.
@@ -51,7 +50,8 @@ const LEAP_HEIGHT := 1.5  # Metres, top of the arc into the bus.
 const GLOW_STRENGTH := 2.6
 const POSTER_STRENGTH := 1.5
 const POWERUP_STRENGTH := 1.3
-const AURA_COLOURS := {"coffee": Color("ffb45e"), "clock": Color("5eea9a"), "double": Color("ffd23f")}
+const AURA_COLOURS := {"pass": Color("ff66bb"), "express": Color("54eaff"), "air_clock": Color("5eea9a"),
+	"coffee": Color("ffb45e"), "clock": Color("5eea9a"), "double": Color("ffd23f")}
 const AURA_STRENGTH := 0.85
 const HALO_ALPHA := 0.7
 const HALO_SIZE := 6.5  # Metres across. The halo marks a power-up from far away.
@@ -569,7 +569,7 @@ func knocked(node: Node3D) -> void:
 	_burst(node.position + Vector3.UP * 0.2, Color("eef4ff"), 10, 3.5, 0.5, 0.26, 9.0)
 
 
-## A power-up was collected (`_take`): a ring opens, sparks fly up.
+## A power-up was collected: a ring opens, sparks fly up.
 func taken(item: Dictionary) -> void:
 	if not ENABLED:
 		return
@@ -766,6 +766,7 @@ func _animate_items(dt: float) -> void:
 			extra["aura"].visible = node.visible
 			extra["halo"].visible = node.visible
 			extra["halo"].position = node.position
+			extra["aura"].position = node.position - Vector3.UP * 0.6
 		if not extra.has("actor"):
 			continue
 		var actor: Dictionary = extra["actor"]
@@ -778,7 +779,7 @@ func _animate_items(dt: float) -> void:
 			node.rotation.z = 0.0
 		var speed := 0.0
 		if playing and not flying and not item.is_empty() and absf(item["along"] - main.offset_now) <= 120.0:
-			speed = absf(cos(main.round_clock / 0.9)) * 5.0 / 0.9
+			speed = absf(cos(main.round_clock * 2.0)) * 1.7
 		actor["phase"] += dt * (speed * 3.4 if not flying else 0.0)
 		# The game turns him on the spot at each end of his walk. Ease that turn here.
 		var jump := wrapf(node.rotation.y - actor["last_yaw"], -PI, PI)

@@ -237,7 +237,126 @@ def striped(f, poly, top, colour, bands):
     f.mesh.flat(poly, base + floor, SNOW)
 
 
+def station(f):
+    # Three storeys, a narrow ridge parallel to the tracks and a projecting end bay.
+    f.block(0, 0, 62, 11.6, -3, 10.9, IVORY)
+    f.gable(0, 0, 63, 12.6, 10.9, 14.4, IVORY)
+    for side in (-1, 1):
+        for i in range(-7, 8):
+            for h in (0.6, 4.5, 7.7):
+                f.arch(4 * i, 5.8 * side, 1.6, h, h + 2.5, side)
+        for i in (-1, 0, 1):
+            for h in (0.5, 4.5, 7.7):
+                f.arch(31 * side, i * 3, 1.7, h, h + 2.5, side, GLASS, True)
+    f.block(24, -6.7, 13, 2.4, 3.1, 3.45, IRON)
+    f.block(24, -7.9, 12, 0.12, 3.1, 3.2, LIGHT)
+
+
+def bridge_house(f):
+    # Red and cream masonry at Lundsbroa. Turn the gable towards the river.
+    f.block(0, 0, 18.6, 12.2, -2, 9.1, BRICK)
+    f.gable(0, 0, 19, 12.8, 9.1, 13.8, IVORY)
+    for h in (0.45, 4.0, 8.6):
+        f.block(0, 0, 18.9, 12.55, h, h + 0.32, IVORY)
+    for side in (-1, 1):
+        for i in range(-2, 3):
+            for h in (0.92, 4.85):
+                f.arch(i * 3.37, side * 6.1, 1.62, h, h + 2.95, side)
+        for i in (-1, 0, 1):
+            for h in (0.92, 4.85):
+                f.arch(side * 9.3, i * 3.5, 1.76, h, h + 2.95, side, GLASS, True)
+        f.arch(side * 9.3, 0, 1.65, 9.5, 11.94, side, GLASS, True)
+        for x in (-8.85, 8.85):
+            f.block(x, side * 5.76, 1.0, 1.0, 0, 9.1, IVORY)
+            f.spire(x, side * 5.76, 0.83, 9.1, 11.2)
+
+
+def sports_halls(f, poly, gym):
+    if gym:
+        # Gimlehallen, dark plinth, tall terracotta panels, clerestory and white ribs.
+        terracotta = (0.64, 0.31, 0.18)
+        striped(f, poly, 13.4, terracotta, [(2.25, IRON), (9, terracotta), (10.65, GLASS)])
+        for a, b in zip(poly.exterior.coords, list(poly.exterior.coords)[1:]):
+            if math.dist(a, b) < 5:
+                continue
+            for p in np.linspace(a, b, math.ceil(math.dist(a, b) / 6), endpoint=False):
+                u, v = (p - f.centre) @ f.matrix.T
+                f.block(u, v, 0.24, 0.24, 2.2, 13.6, IVORY)
+        f.block(-19, 9, 55, 43, 12, 15, SLATE)
+        f.block(48, 37.7, 17, 3, -1, 5.6, GLASS)
+        f.block(48, 39, 20, 5, 5.4, 5.86, IRON)
+        f.block(48, 41.52, 19, 0.12, 5.38, 5.5, LIGHT)
+    else:
+        # Long low hall behind the stop. Curved metal roof and glazed entrance return.
+        striped(f, poly, 7.6, SLATE, [(2.8, BRICK), (4.9, GLASS)])
+        for v in range(-20, 20, 4):
+
+            def roof(y):
+                return 7.6 + 3.8 * (1 - (y / 20) ** 2)
+
+            f.panel(
+                [(-47, v, roof(v)), (51, v, roof(v)), (51, v + 4, roof(v + 4)), (-47, v + 4, roof(v + 4))],
+                SNOW,
+                (0, 0, 1),
+            )
+            for x in (-47, 51):
+                f.panel([(x, v, 7.55), (x, v, roof(v)), (x, v + 4, roof(v + 4)), (x, v + 4, 7.55)], IRON, (x, 0, 0))
+        f.block(53, 0, 5.6, 25, -1, 6.4, GLASS)
+        f.block(55, 0, 5, 26, 6.4, 6.92, SLATE)
+        for v in range(-12, 13, 3):
+            f.block(55.9, v, 0.32, 0.26, -1, 6.6, IRON)
+        f.block(57.5, 0, 0.1, 24, 6.3, 6.42, LIGHT)
+
+
+def retail(f, poly, osm):
+    if osm == 1211532815:
+        # Freestanding fuel canopy at Skibåsen. Keep its forecourt open.
+        for x in (-3, 3):
+            f.block(x, 0, 0.58, 0.64, -1, 4.8, IRON)
+            f.block(x, 0, 1.9, 1.1, -1, 1.8, WHITE)
+            f.block(x, 0, 2.0, 1.2, 1.25, 1.5, SLATE)
+        f.block(0, 0, 12, 8, 4.5, 5.3, WHITE)
+        f.block(0, 0, 12.12, 8.12, 4.7, 4.9, LIGHT)
+    elif osm == 937953531:
+        # Rounded five-storey corner facing the Lumberkrysset approach.
+        bands = [(0.55, IRON), (3.9, GLASS), (4.4, IRON)]
+        for level in range(4):
+            y = 4.4 + level * 3.06
+            bands += [(y + 0.91, WHITE), (y + 2.54, GLASS), (y + 3.06, STONE)]
+        striped(f, poly, 17.2, WHITE, bands)
+        f.block(26, 36, 14, 2, 3.6, 4.1, IRON)
+        for u in range(19, 34, 3):
+            f.block(u, 36, 0.35, 0.34, -1, 3.7, STONE)
+    elif osm == 935717452:
+        striped(
+            f,
+            poly,
+            14.5,
+            IRON,
+            [(4.2, SLATE), (4.7, STONE), (7.2, GLASS), (8.6, IRON), (10.6, GLASS), (11.8, IRON), (13.8, GLASS)],
+        )
+        for y in range(-26, 20, 4):
+            f.block(-49, y, 0.65, 0.36, 4.4, 14.6, STONE)
+        f.block(-49, -5, 2, 41, 3.6, 4.15, IRON)
+    else:
+        # The glazed round return opposite the last stop. Orient the piers
+        # on the mapped polygon instead of approximating it with a box.
+        striped(f, poly, 10.9, WHITE, [(0.75, IRON), (9.95, GLASS)])
+        for a, b in zip(poly.exterior.coords, list(poly.exterior.coords)[1:]):
+            for p in np.linspace(a, b, math.ceil(math.dist(a, b) / 14), endpoint=False):
+                u, v = (p - f.centre) @ f.matrix.T
+                if u > -45 and v > -6:
+                    f.block(u, v, 2.1, 2.3, -1, 11.2, WHITE)
+
+
 NAMES = {
+    1211532815: "bensinstasjon",
+    937953531: "vaagsbygd",
+    935717452: "rona",
+    206772163: "oest",
+    172136767: "stasjon",
+    9520225: "lundsbroa",
+    174673066: "campushall",
     173829550: "domkirke",
     109896210: "raadhus",
     174803002: "oddernes",
@@ -254,11 +373,21 @@ NAMES = {
 
 def build(mesh, poly, osm, base):
     f = Frame(mesh, poly, base)
-    special = {173829550: cathedral, 109896210: town_hall, 174803002: oddernes, 938141355: terminal, 273362400: kilden}
+    special = {
+        172136767: station,
+        9520225: bridge_house,
+        173829550: cathedral,
+        109896210: town_hall,
+        174803002: oddernes,
+        938141355: terminal,
+        273362400: kilden,
+    }
     if osm in special:
         special[osm](f)
+    elif osm in (1211532815, 937953531, 935717452, 206772163):
+        retail(f, poly, osm)
     elif osm == 9407884:
-        striped(f, poly, 14, WHITE, [(1.5, IRON), (5.6, GLASS), (7.5, WHITE), (11.3, GLASS)])
+        striped(f, poly, 14, WHITE, [(1.5, IRON), (4.7, GLASS), (8.3, WHITE), (9.6, GLASS)])
         # Recessed shopping galleries, mullions and broad white frames.
         for a, b in zip(poly.exterior.coords, list(poly.exterior.coords)[1:]):
             dist = math.dist(a, b)
@@ -267,14 +396,31 @@ def build(mesh, poly, osm, base):
             for x, y in np.linspace(a, b, math.ceil(dist / 5), endpoint=False):
                 u, v = (np.array([x, y]) - f.centre) @ f.matrix.T
                 f.block(u, v, 0.38, 0.38, -1, 13, WHITE)
-        for u, v in [(-100, -103), (84, -23), (211, -29)]:
-            f.block(u, v, 26, 8, -2, 15, GLASS)
-            f.block(u, v, 29, 9, 14.4, 15.4, WHITE)
+        # The west door is on the long oblique side. Attach the red portal
+        # directly to that edge, leaving the pedestrian bridge unobstructed.
+        for a, b in zip(poly.exterior.coords, list(poly.exterior.coords)[1:]):
+            if math.dist(a, b) < 190:
+                continue
+            midpoint = np.array(a) * 0.48 + np.array(b) * 0.52
+            u, v = (midpoint - f.centre) @ f.matrix.T
+            if v > -80:
+                continue
+            door = Frame(mesh, poly, base)
+            door.centre = midpoint
+            axis = (np.array(b) - a) / math.dist(a, b)
+            if axis[0] < 0:
+                axis = -axis
+            door.matrix = np.array([axis, [-axis[1], axis[0]]])
+            door.block(0, 0, 14, 3, -2, 13, GLASS)
+            for side in (-1, 1):
+                door.block(7 * side, 0, 1.1, 4, -2, 14, BRICK)
+            door.block(0, 0, 15, 4, 13, 14, BRICK)
+            door.block(0, -2, 15, 4, 4.2, 4.7, IRON)
+            door.block(0, -4.04, 14, 0.1, 4.2, 4.36, LIGHT)
     elif osm == 36911274:
         striped(f, poly, 13, WHITE, [(3, STONE), (5.7, GLASS), (8.4, WHITE), (11, GLASS)])
-    elif osm == 295737839:
-        striped(f, poly, 11, IRON, [(6.5, BRICK), (8.6, GLASS)])
-        f.block(-19, 9, 55, 43, 10, 15, SLATE)
+    elif osm in (295737839, 174673066):
+        sports_halls(f, poly, osm == 295737839)
     else:
         top = {146806628: 17, 1542884974: 19, 303637962: 13}[osm]
         bands = []

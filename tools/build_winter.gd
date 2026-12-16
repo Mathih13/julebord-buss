@@ -22,6 +22,7 @@ func _initialize() -> void:
 	var city: Node3D = load("res://assets/city.glb").instantiate()
 	_spans(city)
 	_fronts(city)
+	preload("street_furniture.gd").new().build(self, JSON.parse_string(FileAccess.get_file_as_string("res://data/route.json")))
 	var scene := Node3D.new()
 	scene.name = "Winter"
 	var mat := ShaderMaterial.new()
@@ -96,7 +97,7 @@ func _spans(city: Node) -> void:
 	var start := Vector3(route.path[0][0], route.heights[0], route.path[0][1])
 	var number := 0
 	for span in _join(tubes, start):
-		_tunnel(span, LAMPS[number % LAMPS.size()])
+		_tunnel(span, LAMPS[number % LAMPS.size()], number)
 		number += 1
 	for span in _join(bridges, start):
 		_bridge(span)
@@ -133,7 +134,7 @@ func _join(quads: Array, start: Vector3) -> Array:
 	return chains
 
 
-func _tunnel(span: Array[Transform3D], colour: Color) -> void:
+func _tunnel(span: Array[Transform3D], colour: Color, number: int) -> void:
 	for i in span.size():
 		_at(span[i].origin, span[i].basis, 450)
 		var portal := i == 0 or i == span.size() - 1
@@ -147,8 +148,22 @@ func _tunnel(span: Array[Transform3D], colour: Color) -> void:
 			if portal:
 				_box(Vector3(side * 9.99, 3.2, 0), Vector3(2.25, 8, 2.6), STEEL)
 				_box(Vector3(side * 9.7, 3.6, 0), Vector3(0.24, 7.2, 2.8), colour, 1.0)
+				# Faceted portal haunches outside the driving clearance.
+				_bar(Vector3(side * 8.92, 4.1, 0), Vector3(side * 6.24, 6.96, 0), 1.04, 2.52, STEEL)
+				var face := 1.36 if i == 0 else -1.36
+				_bar(Vector3(side * 8.86, 4.06, face), Vector3(side * 6.15, 7.03, face), 0.21, 0.16, ICE, 0.25)
+				# A concrete apron flares from the jamb into the cut.
+				_bar(Vector3(side * 10.1, 2.5, 0), Vector3(side * 13.5, 0.4, face * 4), 1.15, 5.5, STEEL)
 			if i + 1 < span.size():
 				var end := frame.affine_inverse() * span[i + 1]
+				# Twin ceiling runs in the wide south-west and eastern bores.
+				if number != 1:
+					var lamp := Vector3(side * 3.7, 6.8, 0)
+					_bar(lamp, lamp.lerp(end * lamp, 0.58), 0.18, 0.11, ICE, 0.73)
+				if i % 15 == 8 and side < 0:
+					_box(Vector3(x, 1.28, 0), Vector3(0.46, 2.6, 1.6), INK)
+					_box(Vector3(x + 0.25, 1.2, 0), Vector3(0.1, 2.4, 1.28), Color("188262"))
+					_box(Vector3(x + 0.25, 2.56, 0), Vector3(0.16, 0.24, 1.5), TEAL, 0.65)
 				for y in [0.36, 4.05]:
 					var p := Vector3(x, y, 0)
 					_bar(p, end * p, 0.32, 0.32, INK)
@@ -176,6 +191,14 @@ func _bridge(span: Array[Transform3D]) -> void:
 		_at(span[i].origin, span[i].basis, 850)
 		for side in [-1.0, 1.0]:
 			var x: float = 6.67 * side
+			# Lundsbroa has pairs of lanterns on curved arms above the railing.
+			if steps == 16 and i % 4 == 2:
+				_box(Vector3(x, 3.7, 0), Vector3(0.14, 6.3, 0.14), INK)
+				for arm in [-1, 1]:
+					var tip := Vector3(x + arm * 0.89, 6.47, 0)
+					_bar(Vector3(x, 6.84, 0), tip, 0.09, 0.09, INK)
+					_box(tip, Vector3(0.46, 0.12, 0.46), INK)
+					_box(tip - Vector3.UP * 0.24, Vector3(0.32, 0.37, 0.32), GOLD, 1.1)
 			if i < steps:
 				var end := frame.affine_inverse() * span[i + 1]
 				for y in [1.25, 1.73]:
@@ -235,13 +258,24 @@ func _fronts(city: Node) -> void:
 					best = minf(best, d.length())
 			if best >= 27:
 				continue
+			# On tight corners the back of the chase camera swings closer
+			# to the facade than the bus. Reserve both ends of the frontage.
+			for edge in [base, base + right * width]:
+				var endpoint := Vector2(edge.x, edge.z)
+				for p in grid.get(Vector2i((endpoint / 40).floor()), []):
+					best = minf(best, endpoint.distance_to(p))
+			if best < 5.9:
+				continue
 			_at(base, Basis(right, Vector3.UP, n), 220)
 			var variety := floori(extra[j * 4 + 3] * 1000) + absi(roundi(mid.x + mid.z))
-			_facade(width, size[j].y, info[4 * j] > 0.5, variety, best)
+			var schedule := roundi(info[4 * j + 3])
+			_facade(width, size[j].y, schedule, variety, best)
 
 
-func _facade(width: float, height: float, centre: bool, variant: int, gap: float) -> void:
-	var floors := maxf(1, floor((height + 0.6) / (3.25 if centre else 2.9)))
+func _facade(width: float, height: float, schedule: int, variant: int, gap: float) -> void:
+	var style := schedule % 16
+	var floors := maxf(1, schedule >> 4)
+	var balconies := style == 6 or style == 14
 	var pitch := height / floors
 	var middle := width * 0.5
 	var trim := Color("dfe1ed") if variant % 2 else Color("465771")
@@ -254,7 +288,7 @@ func _facade(width: float, height: float, centre: bool, variant: int, gap: float
 	for level in range(1, mini(6, int(floors))):
 		var y := pitch * level
 		_box(Vector3(middle, y, 0.08), Vector3(width, 0.16, 0.24), trim)
-		if (centre and level == 1) or gap < 5 or width < 6 or (variant + level) % 3 == 0:
+		if not balconies or gap < 5 or width < 6 or (variant + level) % 3 == 0:
 			continue
 		var count := maxi(1, floori(width / 9))
 		for k in count:
@@ -272,7 +306,7 @@ func _facade(width: float, height: float, centre: bool, variant: int, gap: float
 			_box(Vector3(x, y + 1.14, 1.08), Vector3(w, 0.11, 0.18), ICE)
 			if (variant + k + level) % 2 == 0:
 				_box(Vector3(x, y + 1.05, 1.12), Vector3(w, 0.04, 0.06), GOLD, 0.66)
-	if not centre or pitch <= 3 or width < 6.5 or gap < 4.6:
+	if style != 9 or pitch <= 3 or width < 6.5 or gap < 7.2:
 		return
 	var stalls := maxi(1, roundi((width - 1.4) / 6.8))
 	var span := (width - 1.4) / stalls

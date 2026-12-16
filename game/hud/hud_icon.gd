@@ -75,6 +75,14 @@ static func paint(item: CanvasItem, icon: String, box: Rect2, tint: Color, ink :
 				var reach := 0.5 if i % 2 == 0 else 0.21
 				points.append(middle + Vector2.from_angle(TAU * i / 10.0 - PI / 2.0) * unit * reach)
 			Style.fill(item, points, tint)
+		"heart":
+			item.draw_circle(middle + unit * Vector2(-0.2, -0.13), unit * 0.27, tint, true, -1, true)
+			item.draw_circle(middle + unit * Vector2(0.2, -0.13), unit * 0.27, tint, true, -1, true)
+			Style.fill(item, _shape([[0.07, 0.51], [0.5, 0.31], [0.93, 0.51], [0.5, 0.96]], box), tint)
+		"warning":
+			Style.fill(item, _shape([[0.5, 0.01], [1, 0.92], [0, 0.92]], box), tint)
+			item.draw_line(middle + Vector2(0, -unit * 0.19), middle + Vector2(0, unit * 0.1), ink, unit * 0.12, true)
+			item.draw_circle(middle + Vector2(0, unit * 0.26), unit * 0.066, ink, true, -1, true)
 		"clock":
 			var centre := box.position + box.size * Vector2(0.5, 0.56)
 			item.draw_arc(centre, unit * 0.36, 0.0, TAU, 40, tint, unit * 0.11, true)
@@ -99,6 +107,15 @@ static func paint(item: CanvasItem, icon: String, box: Rect2, tint: Color, ink :
 			var head := PackedVector2Array([box.position + box.size * Vector2(0.42, 0.4), box.position + box.size * Vector2(0.22, 0.58),
 				box.position + box.size * Vector2(0.42, 0.76)])
 			item.draw_polyline(head, tint, unit * 0.11, true)
+		"cross":
+			item.draw_line(box.position, box.end, tint, unit * 0.16, true)
+			item.draw_line(box.position + Vector2(unit, 0), box.position + Vector2(0, unit), tint, unit * 0.16, true)
+		"circle":
+			item.draw_arc(middle, unit * 0.46, 0.0, TAU, 32, tint, unit * 0.15, true)
+		"square":
+			item.draw_rect(box.grow(-unit * 0.04), tint, false, unit * 0.15, true)
+		"triangle":
+			Style.stroke(item, _shape([[0.5, 0.02], [1.0, 0.9], [0.0, 0.9]], box), tint, unit * 0.14)
 		"left":
 			Style.fill(item, _shape(TRIANGLE, box), tint)
 		"right":

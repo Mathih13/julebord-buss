@@ -32,6 +32,14 @@ const HELP := [
 	[["R"], "tilbake på veien"],
 	[["F2"], "lyd", ["F3"], "musikk"],
 ]
+# On a gamepad the keys are the button names of game/gamepad.gd.
+const PAD_HELP := [
+	[["rt"], "gass", ["lt"], "brems"],
+	[["left", "right"], "stikke: styring"],
+	[["a"], "+ styring: drift"],
+	[["x"], "tut", ["back"], "avbryt"],
+	[["y"], "tilbake på veien"],
+]
 const TIP := "Hold driften lenge for turbo, og slipp med nesa mot veien!"
 const MEDALS := [Style.GOLD, Style.SILVER, Style.BRONZE]
 
@@ -43,6 +51,8 @@ var brand: Control
 var brand_text := ""
 var tagline: Label
 var help_card: Panel
+var help_rows: Control
+var name_keys: VBoxContainer
 var top_card: Panel
 var top_rows: Control
 var name_row: Control
@@ -58,6 +68,8 @@ func setup(main: Node) -> void:
 	_build_help()
 	_build_top()
 	_build_name()
+	_show_keys()
+	main.pad.changed.connect(_show_keys)
 
 
 ## Called every time the title screen comes up.
@@ -172,17 +184,8 @@ func _build_help() -> void:
 	var height := 30.0 + HELP.size() * HELP_ROW + 96.0
 	help_card = Style.box(Vector2(SIDE, CARD_BOTTOM - height), Vector2(CARD_WIDTH, height), Style.panel(26))
 	add_child(help_card)
-	for i in HELP.size():
-		var row := Style.row(10)
-		row.position = Vector2(32, 30.0 + i * HELP_ROW)
-		help_card.add_child(row)
-		for part in HELP[i]:
-			if part is Array:
-				for key in part:
-					row.add_child(Style.keycap(key, 50.0))
-			else:
-				row.add_child(Style.label(part, Style.text(), 31))
-				row.add_child(Style.spacer(18))
+	help_rows = Style.group()
+	help_card.add_child(help_rows)
 	var bolt := Icon.make("bolt", 42, Style.GOLD)
 	bolt.position = Vector2(34, height - 94.0)
 	help_card.add_child(bolt)
@@ -266,10 +269,43 @@ func _build_name() -> void:
 	name_box.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	name_row.add_child(name_box)
 	hud["name"] = name_box
-	# The key that sends the name, as a picture under the box.
-	var enter := Style.keycap("Enter", 50.0)
-	enter.position = Vector2((NAME_SIZE.x - enter.get_combined_minimum_size().x) * 0.5, NAME_SIZE.y + 14.0)
-	name_box.add_child(enter)
+	name_keys = VBoxContainer.new()
+	name_keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_keys.position = Vector2(0, NAME_SIZE.y + 14.0)
+	name_keys.size.x = NAME_SIZE.x
+	name_box.add_child(name_keys)
+
+
+## The help text and the keys under the name box, for the keyboard or the gamepad.
+func _show_keys() -> void:
+	for child in help_rows.get_children() + name_keys.get_children():
+		child.queue_free()
+	var pad: bool = game.pad.active
+	var help: Array = PAD_HELP if pad else HELP
+	for i in help.size():
+		var row := _key_row(help[i], 50.0, 31, 18.0)
+		row.position = Vector2(32, 30.0 + i * HELP_ROW)
+		help_rows.add_child(row)
+	# How to write the name and send it, as pictures under the box.
+	for parts in ([[["up", "down"], "bokstav", ["right"], "neste", ["left"], "slett"], [["x"], "tilfeldig navn", ["a"], "klar"]] if pad else [[["Enter"]]]):
+		var row := _key_row(parts, 44.0 if pad else 50.0, 26, 8.0)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		name_keys.add_child(row)
+
+
+func _key_row(parts: Array, height: float, font_size: int, gap: float) -> HBoxContainer:
+	var row := Style.row(10)
+	for part in parts:
+		if part is Array:
+			for key in part:
+				if key in ["left", "right", "up", "down"]:
+					row.add_child(Style.keycap("", height, key))
+				else:
+					row.add_child(game.pad.cap(key, height) if game.pad.active else Style.keycap(key, height))
+		else:
+			row.add_child(Style.label(part, Style.text(), font_size))
+			row.add_child(Style.spacer(gap))
+	return row
 
 
 ## Two strings support the destination board. The drawn lights stay crisp

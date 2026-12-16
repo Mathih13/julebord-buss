@@ -27,6 +27,7 @@ var score_digits: Control
 var score_unit: Label
 var timeline: Tween
 var prompt: Control
+var prompt_key: Control
 
 
 func setup(main: Node) -> void:
@@ -36,6 +37,7 @@ func setup(main: Node) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content = Style.group()
 	add_child(content)
+	main.pad.changed.connect(_show_key)
 
 
 ## Called when a round ends. Builds the screen from the state of the game.
@@ -224,11 +226,21 @@ func _build_prompt() -> void:
 	var before := Style.label("Trykk", Style.bold(), 38, Style.SNOW, 10)
 	Style.drop_shadow(before, 4)
 	row.add_child(before)
-	row.add_child(Style.keycap("Enter", 54.0))
+	prompt_key = Style.row(0)
+	row.add_child(prompt_key)
+	_show_key()
 	var after := Style.label("for neste lag", Style.bold(), 38, Style.SNOW, 10)
 	Style.drop_shadow(after, 4)
 	row.add_child(after)
 	prompt = row
+
+
+func _show_key() -> void:
+	if not is_instance_valid(prompt_key):
+		return
+	for child in prompt_key.get_children():
+		child.queue_free()
+	prompt_key.add_child(game.pad.cap("a", 54.0) if game.pad.active else Style.keycap("Enter", 54.0))
 
 
 func _build_confetti(place: int) -> CPUParticles2D:

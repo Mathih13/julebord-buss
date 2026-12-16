@@ -9,6 +9,7 @@ const LIFT_SPEED := 0.2  # Share of the way per frame.
 const EDGE := 4.0  # Width of the outline.
 const CORNER := 24
 const MARGIN := 18.0  # Closest the bubble comes to the edge of the screen.
+const TOP := 160.0  # Keeps the score, the clock and the next stop in view.
 const FONT_SIZE := 31
 const POP_SECONDS := 0.2
 
@@ -40,15 +41,17 @@ func setup(text: String, order: int) -> void:
 func place(at: Vector2, avoid := Rect2()) -> void:
 	var screen := get_viewport_rect().size
 	var left := clampf(at.x - size.x * 0.32, MARGIN, maxf(screen.x - size.x - MARGIN, MARGIN))
-	home = Rect2(left, maxf(at.y - size.y - TAIL, MARGIN), size.x, size.y)
+	home = Rect2(left, maxf(at.y - size.y - TAIL, TOP), size.x, size.y)
 	if avoid.has_area() and home.grow(10.0).intersects(avoid):
 		# Keep both the stop name and the driver's remark visible during a jump.
 		left = avoid.end.x + 16 if avoid.end.x + size.x + 32 < screen.x else avoid.position.x - size.x - 16
 		home.position.x = left
 	lift_shown = lerpf(lift_shown, lift, LIFT_SPEED)
-	position = Vector2(left, maxf(home.position.y - lift_shown, MARGIN))
+	position = Vector2(left, maxf(home.position.y - lift_shown, TOP))
 	var wanted := clampf(at.x - left, CORNER + 4.0, size.x - CORNER - 4.0)
 	var length := maxf(at.y - position.y - size.y, TAIL_LEAST)
+	if lift_shown > 1.0:
+		length = TAIL_LEAST  # A long tail would cross the text of the bubble below.
 	if absf(wanted - tail_x) > 0.5 or absf(length - reach) > 0.5:
 		tail_x = wanted
 		reach = length

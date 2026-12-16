@@ -65,9 +65,27 @@ Notes:
 - The nature bake checks final prop positions against stop zones. Run `godot --headless --path game --script ../tools/nature_bake.gd -- --verify` to check the saved positions.
 - `tools/build_models.py` is superseded and stops with a message. `person_a.glb` to `person_d.glb` are not used.
 
+## Controls
+
+| | Keyboard | Gamepad (Xbox / PlayStation) |
+|---|---|---|
+| Gas, brake | W, S or arrows | RT, LT / R2, L2 |
+| Steer | A, D or arrows | Left stick or D-pad |
+| Drift | Space + steering | A / Cross, or a shoulder button, + steering |
+| Horn | H | X / Square |
+| Back on the road | R | Y / Triangle |
+| Leave the round | Esc | View / Share |
+| Menus | Arrows, Enter, Esc | Stick or D-pad, A / Cross, B / Circle |
+
+On a gamepad, write the team name with the stick: up and down change the letter, right adds one and left deletes. X / Square gives a random name from `teams` in `game/chatter/jokes.json`. The help on the screen follows the device that was used last. Connect the gamepad before or during the game.
+
+## Jokes
+
+Passengers speak in text bubbles only. The lines are in `game/chatter/jokes.json`, and the game reads the file at start. Add a text, or a list of texts for a conversation. `stops` holds jokes for one stop, `places` holds jokes for a stretch of the route in metres, and `chat` is the small talk between stops.
+
 ## Sound
 
-The SOUND module in `game/audio/` handles music, effects, 3D traffic and passengers, stop announcements and the mix. Set `ENABLED` in `game/audio/sound.gd` to `false` or run `godot --path game -- --sound-off` to skip the module. It uses the camera's tunnel transition and looks up announcements by the stop names from the route.
+The SOUND module in `game/audio/` handles music, effects, 3D traffic and passengers, stop announcements and the mix. Set `ENABLED` in `game/audio/sound.gd` to `false` or run `godot --path game -- --sound-off` to skip the module. The only voice is the announcement of the next stop. Passengers speak in text bubbles. The module uses the camera's tunnel transition and looks up announcements by the stop names from the route.
 
 **F2** cycles all sound and **F3** cycles music through 100%, 70%, 40%, 15% and off. The game shows both levels and remembers them in `user://sound.cfg`. On keyboards with media keys, hold Fn if needed.
 
@@ -116,6 +134,7 @@ The city and route are built from open data:
 - **Elevation data** © [Kartverket](https://www.kartverket.no/) ([hoydedata.no](https://hoydedata.no/)), available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Downloaded by `tools/fetch_elevation.py`.
 - **Route and stop data** from [Entur](https://developer.entur.org/) (national GTFS feed), available under the [Norwegian Licence for Open Government Data (NLOD) 2.0](https://data.norge.no/nlod/en/2.0). Extracted by `tools/extract_route.py`.
 - **3D road network** © [Statens vegvesen, Nasjonal vegdatabank](https://dataut.vegvesen.no/dataset/nasjonal-vegdatabank) (NLOD). The build matches road segments to NVDB heights, fits junctions together and checks bridges and tunnels independently of the terrain.
+- **Street survey** © [Statens vegvesen, Vegbilder](https://dataut.vegvesen.no/nb/dataset/vegbilder) (NLOD), 2018–2025. Our camera index, building interpretations and roadside models use these references. An additional [view from the west of Henrik Wergelands gate](https://commons.wikimedia.org/wiki/File:Henrik_Wergelands_gate_Kristiansand.jpg) (CC BY-SA 4.0) and earlier Commons references are listed in [CITY.md](credits/CITY.md#street-survey). No street photos ship with the game.
 
 ### Rebuilding Kristiansand
 
@@ -130,7 +149,12 @@ uv run --script tools/audit_city.py --out /tmp/city-audit
 godot --headless --path game --import
 godot --headless --path game --script ../tools/sky_roadside.gd
 godot --headless --path game --script ../tools/nature_bake.gd
+godot --headless --path game --import
+godot --headless --path game --script ../tools/build_winter.gd
+godot --headless --path game --script ../tools/groves.gd
 ```
+
+The [street survey](credits/CITY.md#street-survey) can be replayed separately. The normal build needs no images or image-service access.
 
 The audit raycasts the exported mesh at one-metre intervals on three driving lines and at mapped crossings. Pass `--before /path/to/old.glb` to produce orthographic comparisons with the previous city and the laser surface. See [city data and verification notes](credits/CITY.md).
 

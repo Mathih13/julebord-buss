@@ -16,6 +16,7 @@ from scipy.spatial import Delaunay
 from city_data import ROUTE, OSM, MAP_WIDTH, ROAD_WIDTH, route, line_of, Laser
 import road_levels as levels
 import landmarks
+import facades
 from shapely.geometry import LineString, Polygon, Point, box
 from shapely.ops import polygonize, split, unary_union
 
@@ -186,7 +187,7 @@ class Mesh:
     def tri(self, a, b, c, colour, facing):
         n = np.cross(np.subtract(b, a), np.subtract(c, a))
         self.v += [a, b, c] if np.dot(n, facing) >= 0 else [a, c, b]
-        self.c += [colour] * 3
+        self.c += [colour if len(colour) == 4 else (*colour, 1)] * 3
 
     def flat(self, poly, y, colour):
         for t in shapely.constrained_delaunay_triangles(poly).geoms:
@@ -252,8 +253,8 @@ class Mesh:
         v = [np.array(self.v, dtype=np.float32).reshape(-1, 3)] + [
             b.reshape(-1, 3).astype(np.float32) for b in self.bulk_v
         ]
-        c = [np.array(self.c, dtype=np.float32).reshape(-1, 3)] + [
-            b.reshape(-1, 3).astype(np.float32) for b in self.bulk_c
+        c = [np.array(self.c, dtype=np.float32).reshape(-1, 4)] + [
+            np.column_stack([b.reshape(-1, 3), np.ones(b.size // 3)]).astype(np.float32) for b in self.bulk_c
         ]
         v, c = np.concatenate(v), (np.concatenate(c) * 255).astype(np.uint8)
         return trimesh.Trimesh(v, np.arange(len(v)).reshape(-1, 3), vertex_colors=c, process=False)
@@ -478,7 +479,17 @@ for i in range(int(x0 // CHUNK), int(x1 // CHUNK) + 1):
             refine = surface.cross.query(t.mean(axis=1))[0] < 11
             if refine.any():
                 t = np.concatenate((t[~refine], subdivide(t[refine], 2.8)))
+            # At the Kolsdalen stop the camber changes within a triangle.
+            # Refine the bay without changing the route height samples.
+            bay = np.linalg.norm(t.mean(axis=1) - [550, 1615], axis=1) < 12
+            if bay.any():
+                t = np.concatenate((t[~bay], subdivide(t[bay], 2.2)))
             y = surface.sample(t.reshape(-1, 2))[0].reshape(t.shape[:2]) + 0.06
+            # At the east portal of Haumyrheitunnelen the road above and
+            # the road below are 12 m apart. A triangle between them forms
+            # a vertical curtain through the bore. Keep the two decks apart.
+            curtain = (np.ptp(y, axis=1) > 5) & (np.linalg.norm(t.mean(axis=1) - [6543, 4064], axis=1) < 15)
+            t, y = t[~curtain], y[~curtain]
             road_meshes[i, j].bulk(
                 np.stack([t[..., 0], y, -t[..., 1]], axis=2), np.broadcast_to(np.array(ROAD), (*t.shape[:2], 3))
             )
@@ -611,6 +622,7 @@ landmark_meshes = {}
 building_meshes, count, dropped = chunks(), 0, 0
 roof_types, house_roofs, building_heights, footprints = collections.Counter(), collections.Counter(), [], []
 HOUSES = {"house", "detached", "semidetached_house", "terrace", "cabin", "farm", "residential"}
+scheduled = collections.Counter()
 for e in OSM:
     if "building" not in e.get("tags", {}):
         continue
@@ -660,12 +672,17 @@ for e in OSM:
             [0, 1, 6, 0, 6, 3] if 2110 < c.x < 2790 and 2480 < c.y < 3100 and poly.area < 280 else range(len(WALLS))
         )
         colour = {"white": 6, "yellow": 3, "#573627": 5}.get(t.get("building:colour"), palette[seed % len(palette)])
-        kind = building_meshes[cell_of(c.x, c.y)].building(poly, roof, WALLS[colour], base, lift)
+        paint = WALLS[colour]
+        if poly.distance(route) <= 80 or e["id"] in facades.OVERRIDES:
+            roof, paint = facades.schedule(e["id"], t, poly, roof, paint, seed, route.project(c))
+            scheduled["override" if e["id"] in facades.OVERRIDES else "inferred"] += 1
+        kind = building_meshes[cell_of(c.x, c.y)].building(poly, roof, paint, base, lift)
         roof_types[kind] += 1
         house_roofs[(t["building"] in HOUSES, kind)] += 1
         building_heights.append(max(roof["eave"], roof["ridge"]))
         footprints.append(poly)
         count += 1
+print("Facade kit", dict(scheduled), flush=True)
 print(f"{count} buildings, {dropped} dropped, roofs {dict(roof_types)}", flush=True)
 print(
     "houses gabled/flat:",

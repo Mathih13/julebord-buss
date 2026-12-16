@@ -6,30 +6,19 @@ enum State { NAME, SELECT, COUNTDOWN, PLAY, RESULTS }
 const STOP_RADIUS := 9.0
 const STOP_MAX_SPEED := 9.0  # Rolling stop, about 32 km/t. Full stops cost too much time on a 16.6 km route.
 const STOP_HOLD_SECONDS := 0.6
-const POWERUP_RESPAWN_SECONDS := 30.0
-const BOOST_SECONDS := 5.0
 const TRAFFIC_SPEED := 14.0
-const POWERUPS := ["coffee", "clock", "double"]
 const TRAFFIC_SPACING := 380.0
 const TURBO_METER_SECONDS := 2.1
 const TURBO_METER_WIDTH := 480.0
 const TURBO_COLOURS := [Color("6a7488"), Color("4fb7ff"), Color("ff9a3d"), Color("ff4fd8")]
 const TURBO_NAMES := ["", "Mini-turbo", "Super-turbo", "Ultra-turbo"]
 const LINED_UP_DEGREES := 20.0
-const MAX_BUBBLES := 4
+const ANY_DEVICE := -1
+const RESULTS_LOCK := 1.5  # A driver who still holds the drift button must not skip the results.
 const CAMERA_HEIGHT := 4.6
 const CAMERA_BACK := 10.0
 const CAMERA_LOOK := 7.0
 const CAMERA_AIM := 1.6
-const LINES := {
-	"waiting": ["Her! HER!", "Endelig!", "Stopp da!", "Du er 40 min forsinket!", "Har du plass til en ski?", "Vi har stått her siden august!"],
-	"thanks": ["Takk, sjåfør!", "God jul!", "Var det her jeg skulle?", "Pent kjørt!", "Har du vekslepenger?"],
-	"missed": ["Hei! Du kjørte forbi!", "Jeg skulle av der!", "Bussen stopper ikke?!", "Sjåfør! SJÅFØR!"],
-	"crash": ["Kaffen min!", "Har du lappen?!", "Mamma!", "Hvor er setebeltet?!", "Jeg vil av!", "Det var vel ikke en kjegle?"],
-	"air": ["BUSSEN FLYR!", "Vi letter!", "Står dette i rutetabellen?!", "AAAAAAA!", "Jeg ser huset mitt!"],
-	"slide": ["Wiiiii!", "Er dette ekspressbussen?", "Hold dere fast!", "Hvem lærte deg å kjøre?!"],
-	"late": ["Nå ble jeg kvalm ...", "For sent, sjåfør!"],
-}
 const GOLD := Color("ffd23f")
 
 var rules := Rules.new()
@@ -40,15 +29,18 @@ var save_path := "user://highscores.json"  # tests/test_flow.gd points this else
 var route := {}
 var curve := Curve3D.new()
 var stops := []  # {name, along, pos, count, wait, restock, beacon}
-var items := []  # {kind, pos, node, active, respawn, side}
+var course := preload("res://course/course.gd").new()
+var items := []  # Shared with the course, people and HUD modules.
+var flights := {}  # Cancel throws when the next team takes over.
 var traffic := []  # {offset, node}
 var last_served := -1
-var round_clock := 0.0  # Moving items run on this, so every team meets them at the same time.
+var round_clock := 0.0  # Elapsed driving time, independent of bonus seconds.
 var countdown := 3.0
 var last_beep := 0
 var shake := 0.0
-var bubbles := []  # {label, target, height, left}
-var said := {}  # Next line per kind. Cycling keeps runs repeatable.
+var pad := preload("res://gamepad.gd").new()  # Menus, horn and rumble on a gamepad.
+var results_age := 0.0
+var chatter := preload("res://chatter/chatter.gd").new()  # Speech bubbles and jokes.
 var confetti: GPUParticles3D
 var sparks: GPUParticles3D
 var bus: Bus
@@ -80,7 +72,11 @@ func _ready() -> void:
 	_build_world()
 	_build_course()
 	add_child(audio)  # SOUND module: vehicles, music, announcements and mix.
+	add_child(pad)
 	_build_hud()
+	pad.setup(self)
+	add_child(chatter)
+	chatter.setup(self)
 	_show_name_entry()
 	if autopilot:
 		bus.apply_vehicle(selected_vehicle)
@@ -128,9 +124,8 @@ func _setup_input() -> void:
 	var space := InputEventKey.new()
 	space.physical_keycode = KEY_SPACE
 	InputMap.action_add_event("handbrems", space)
-	var pad := InputEventJoypadButton.new()
-	pad.button_index = JOY_BUTTON_A
-	InputMap.action_add_event("handbrems", pad)
+	for button in [JOY_BUTTON_A, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		_bind_button("handbrems", button)
 	for action in binds:
 		InputMap.add_action(action, 0.15)
 		for code in binds[action].slice(0, 2):
@@ -139,6 +134,7 @@ func _setup_input() -> void:
 			InputMap.action_add_event(action, key)
 		if binds[action].size() > 2:
 			var axis := InputEventJoypadMotion.new()
+			axis.device = ANY_DEVICE
 			axis.axis = binds[action][2]
 			axis.axis_value = 1.0
 			InputMap.action_add_event(action, axis)
@@ -146,7 +142,17 @@ func _setup_input() -> void:
 		var stick := InputEventJoypadMotion.new()
 		stick.axis = JOY_AXIS_LEFT_X
 		stick.axis_value = pair[1]
+		stick.device = ANY_DEVICE
 		InputMap.action_add_event(pair[0], stick)
+	_bind_button("venstre", JOY_BUTTON_DPAD_LEFT)
+	_bind_button("hoyre", JOY_BUTTON_DPAD_RIGHT)
+
+
+func _bind_button(action: String, button: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.device = ANY_DEVICE
+	InputMap.action_add_event(action, event)
 
 
 func _model(model_name: String) -> Node3D:
@@ -279,13 +285,7 @@ func _build_course() -> void:
 		people_view.build_stop(stops[i], i)  # Beacon, label, shelter, passengers and lamp.
 		_update_stop(stops[i])
 
-	for entry in route["course"]:
-		var offset: float = entry[0] * _route_scale()
-		var pos: Vector3 = curve.sample_baked(offset) + _right_of(offset) * entry[1]
-		items.append({"kind": entry[2], "pos": pos, "node": _item_node(entry[2], pos, offset),
-			"active": true, "respawn": 0.0, "side": _right_of(offset), "along": offset,
-			"rotation": items_rotation(entry[2], offset)})
-
+	course.build(self)
 	var start := 600.0
 	while start < curve.get_baked_length():
 		var car := VehicleFx.traffic_car(traffic.size())
@@ -293,23 +293,6 @@ func _build_course() -> void:
 		var way := -1.0 if traffic.size() % 2 == 0 else 1.0  # -1 oncoming, 1 same way as the bus.
 		traffic.append({"start": start, "offset": start, "node": car, "way": way, "cool": 0.0})
 		start += TRAFFIC_SPACING
-
-
-func items_rotation(kind: String, offset: float) -> Vector3:
-	if kind == "car" or kind == "ramp":
-		return Vector3(0.0, atan2(-_right_of(offset).z, _right_of(offset).x), 0.0)
-	return Vector3.ZERO
-
-
-func _item_node(kind: String, pos: Vector3, offset: float) -> Node3D:
-	var node := _model(VehicleFx.parked_car(offset) if kind == "car" else kind)
-	if kind == "car" or kind == "ramp":
-		node.rotation.y = atan2(-_right_of(offset).z, _right_of(offset).x)
-	node.position = pos
-	add_child(node)
-	if kind != "car":
-		people_view.dress_item(node, kind)
-	return node
 
 
 func _build_hud() -> void:
@@ -387,11 +370,19 @@ func _start_round(name_of_team: String) -> void:
 	state = State.COUNTDOWN
 	countdown = 0.0 if autopilot else 3.0
 	last_beep = 4
+	_say("start", bus)
 
 
 func _reset_course() -> void:
 	last_served = -1
 	round_clock = 0.0
+	offset_now = 0.0
+	shake = 0.0
+	report = {"stops": 0, "crash_log": [], "finished": false}
+	for flight in flights.values():
+		flight.kill()
+	flights.clear()
+	course.reset()
 	for car in traffic:
 		car["offset"] = car["start"]
 		car["cool"] = 0.0
@@ -415,12 +406,7 @@ func _reset_course() -> void:
 			person["node"].scale = Vector3.ONE
 			person["node"].visible = true
 		_update_stop(stop)
-	for item in items:
-		item["active"] = true
-		item["node"].visible = true
-		item["node"].position = item["pos"]
-		item["node"].rotation = item["rotation"]
-	_clear_bubbles()
+	chatter.clear()
 	_move_camera(1.0)
 
 
@@ -431,7 +417,7 @@ func _update_stop(stop: Dictionary) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if state == State.RESULTS and event.is_action_pressed("ui_accept"):
-		_show_name_entry()
+		_next_team()
 	if state == State.SELECT:
 		if event.is_action_pressed("ui_left"):
 			_pick_vehicle(selected_vehicle - 1)
@@ -440,13 +426,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("ui_accept"):
 			_confirm_vehicle()
 		elif event.is_action_pressed("ui_cancel"):
-			hud["select"].visible = false
-			_show_name_entry()
+			_leave_select()
 		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if state == State.PLAY and event.physical_keycode == KEY_H:
-		audio.cue("horn")
+		_honk()
 	if event.physical_keycode == KEY_F11:
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -454,6 +439,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		_recover()
 	elif (state == State.PLAY or state == State.COUNTDOWN) and event.physical_keycode == KEY_ESCAPE:
 		_abort_round()
+
+
+func _honk() -> void:
+	audio.cue("horn")
+	chatter.remark("horn")
+
+
+func _leave_select() -> void:
+	hud["select"].visible = false
+	_show_name_entry()
+
+
+func _next_team() -> void:
+	if results_age > RESULTS_LOCK:
+		_show_name_entry()
 
 
 ## Puts the bus back on the route, facing forward. Costs only the time lost.
@@ -493,6 +493,8 @@ func _physics_process(dt: float) -> void:
 				audio.cue("go")
 		State.PLAY:
 			_play(dt)
+		State.RESULTS:
+			results_age += dt
 	audio.tick(dt)
 	shake = maxf(shake - dt * 3.0, 0.0)
 	if state == State.SELECT:
@@ -501,7 +503,7 @@ func _physics_process(dt: float) -> void:
 		_street_camera()
 	else:
 		_move_camera(dt * 5.0)
-	_update_bubbles(dt)
+	chatter.tick(dt, state == State.PLAY)
 	_update_hud()
 
 
@@ -553,6 +555,7 @@ func _on_drift_ended(seconds: float, cancelled: bool) -> void:
 	if result["level"] == 0:
 		return
 	bus.boost_left = maxf(bus.boost_left, result["boost"])
+	pad.rumble(0.5, 0.15 * result["level"], 0.18)
 	audio.turbo(result, lined_up)
 	var text: String = TURBO_NAMES[result["level"]]
 	if result["points"] > 0:
@@ -566,50 +569,19 @@ func _on_drift_ended(seconds: float, cancelled: bool) -> void:
 		_say("slide", bus)
 
 
-## Shows the next line of a kind in a comic bubble over a node.
-func _say(kind: String, target: Node3D, seconds := 2.2) -> void:
-	audio.passenger(kind)
-	var lines: Array = LINES[kind]
-	var next: int = said.get(kind, 0)
-	said[kind] = next + 1
-	for bubble in bubbles.duplicate():  # One speaker, one bubble.
-		if bubble["target"] == target:
-			bubbles.erase(bubble)
-			bubble["label"].queue_free()
-	if bubbles.size() >= MAX_BUBBLES:
-		bubbles.pop_front()["label"].queue_free()
-	var label: Control = hud["view"].say(lines[next % lines.size()])
-	bubbles.append({"label": label, "target": target, "left": seconds, "height": 5.5 if target == bus else 3.2})
-
-
-func _update_bubbles(dt: float) -> void:
-	for bubble in bubbles.duplicate():
-		bubble["left"] -= dt
-		var label: Control = bubble["label"]
-		var target: Node3D = bubble["target"]
-		if bubble["left"] <= 0.0 or not target.visible:
-			bubbles.erase(bubble)
-			label.queue_free()
-			continue
-		var at: Vector3 = target.global_position + Vector3.UP * bubble["height"]
-		label.visible = not camera.is_position_behind(at)
-		var pin: Control = hud["view"].play.pin
-		var avoid := pin.get_global_rect() if pin.visible and pin.modulate.a > 0.25 else Rect2()
-		var screen := camera.unproject_position(at)
-		if hud["view"].play.banner.visible:
-			screen.y = maxf(365, screen.y)
-		label.place(screen, avoid)
-
-
-func _clear_bubbles() -> void:
-	for bubble in bubbles:
-		bubble["label"].queue_free()
-	bubbles.clear()
+## Shows a joke of a kind in a comic bubble over a node.
+func _say(kind: String, target: Node3D) -> void:
+	chatter.say(kind, target)
 
 
 func _check_stops(dt: float) -> void:
 	var hold := 0.0
+	var express := rules.express_left > 0.0
+	var limit := Rules.EXPRESS_SPEED if express else STOP_MAX_SPEED
+	var duration := Rules.EXPRESS_HOLD if express else STOP_HOLD_SECONDS
+	hud["hold"].max_value = duration
 	var too_fast := false
+	var precise := false
 	for i in stops.size():
 		var stop: Dictionary = stops[i]
 		if stop["restock"] > 0.0:
@@ -618,20 +590,21 @@ func _check_stops(dt: float) -> void:
 				_update_stop(stop)
 			continue
 		var distance: float = bus.global_position.distance_to(stop["pos"])
-		if distance < 75.0 and not stop.get("greeted", false) and not stop["people"].is_empty():
+		if distance < chatter.GREET_AT and not stop.get("greeted", false) and not stop["people"].is_empty():
 			stop["greeted"] = true
-			_say("waiting", stop["people"][0]["node"], 2.6)
+			chatter.greet(stop)
 		if offset_now > stop["along"] + 20.0 and not stop.get("missed", false):
 			stop["missed"] = true
-			_say("missed", bus)
+			chatter.say("missed", bus, stop["name"])  # They speak for the stop behind them.
 		var inside := distance < STOP_RADIUS and absf(bus.global_position.y - stop["pos"].y) < 4.0
 		if inside and i == stops.size() - 1:
 			_finish()
 			return
-		if inside and absf(bus.speed) < STOP_MAX_SPEED:
+		if inside and absf(bus.speed) < limit:
 			stop["wait"] += dt
 			hold = stop["wait"]
-			if stop["wait"] >= STOP_HOLD_SECONDS:
+			precise = _precise_stop(stop.pos)
+			if stop["wait"] >= duration:
 				_serve(i)
 				hold = 0.0
 		else:
@@ -639,21 +612,32 @@ func _check_stops(dt: float) -> void:
 			too_fast = too_fast or inside
 	hud["hold"].value = hold
 	hud["hold"].visible = hold > 0.0
-	hud["hint"].text = "BREMS!" if too_fast else ("Slipper på passasjerer ..." if hold > 0.0 else "")
+	var boarding := "Hele bussen innenfor!" if precise else "Slipper på passasjerer ..."
+	hud["hint"].text = "BREMS!" if too_fast else (boarding if hold > 0.0 else "")
+
+
+## Score the position when the doors open. Both ends must fit inside the beacon.
+func _precise_stop(pos: Vector3) -> bool:
+	var end := bus.forward() * float(bus.vehicle.hit_length) * 0.5
+	var delta := bus.position - pos
+	delta.y = 0
+	return maxf((delta + end).length(), (delta - end).length()) <= STOP_RADIUS
 
 
 func _serve(index: int) -> void:
 	var stop: Dictionary = stops[index]
-	var gained := rules.serve_stop(stop["count"])
-	_flash("%s  +%d  (x%d)" % [stop["name"], gained, rules.streak], GOLD)
+	var precise := _precise_stop(stop.pos)
+	var gained := rules.serve_stop(stop["count"], precise)
+	var title: String = "Perfekt stopp!" if precise else stop.name
+	_flash("%s  +%d  (x%d)" % [title, gained, rules.streak], GOLD)
 	audio.board(stop["count"])
+	pad.rumble(0.4, 0.0, 0.15)
 	bus.squash()
 	_pop(stop["pos"] + Vector3.UP * 3.0)
 	hud["action"].burst("board")
 	for i in stop["people"].size():
 		_board(stop["people"][i]["node"], i)
-	if not stop["people"].is_empty():
-		_say("thanks", stop["people"][0]["node"], 2.0)
+	_say("perfect" if precise else "thanks", bus)  # The speakers are on their way in, so the bubble is on the bus.
 	stop["wait"] = 0.0
 	stop["restock"] = 1000000.0  # One-way route: a served stop stays served.
 	_update_stop(stop)
@@ -668,35 +652,13 @@ func _board(person: Node3D, order: int) -> void:
 
 func _finish() -> void:
 	report["finished"] = true
-	report["seconds"] = Rules.ROUND_SECONDS - rules.time_left
+	report["seconds"] = round_clock
 	_flash("Endestasjon!  +%d" % rules.finish(), GOLD)
 	audio.cue("bell")
 
 
-func _check_items(dt: float) -> void:
-	bus.slow_factor = 1.0
-	for item in items:
-		if not item["active"]:
-			if item["respawn"] > 0.0:
-				item["respawn"] -= dt
-				if item["respawn"] <= 0.0:
-					item["active"] = true
-					item["node"].visible = true
-			continue
-		var node: Node3D = item["node"]
-		if absf(item["along"] - offset_now) > 120.0:
-			continue
-		if item["kind"] == "nisse":
-			var phase := round_clock / 0.9
-			node.position = item["pos"] + item["side"] * sin(phase) * 5.0
-			node.position.y = item["pos"].y + absf(sin(phase * 5.0)) * 0.12
-			var heading: Vector3 = item["side"] * signf(cos(phase))
-			node.rotation.y = atan2(heading.x, heading.z)
-		elif item["kind"] in POWERUPS:
-			node.rotate_y(dt * 2.0)
-			node.position.y = item["pos"].y + 1.6 + sin(round_clock * 2.5) * 0.2
-		if _touches_bus(node.position, 3.5 if item["kind"] == "snow" else 0.4):
-			_touch(item)
+func _check_items(_dt: float) -> void:
+	course.tick()
 
 
 ## True when a point is within `pad` metres of the bus body. Matches the box, so a near miss stays a miss.
@@ -705,67 +667,13 @@ func _touches_bus(point: Vector3, pad: float) -> bool:
 	return absf(local.x) < bus.vehicle["width"] * 0.5 + pad and absf(local.z) < bus.vehicle["hit_length"] * 0.5 + pad and absf(local.y) < 4.0
 
 
-func _touch(item: Dictionary) -> void:
-	match item["kind"]:
-		"ramp":
-			if not bus.airborne and bus.speed > 6.0:
-				bus.launch()
-				audio.cue("ramp")
-				_say("air", bus)
-		"car":
-			item["active"] = false
-			item["respawn"] = 0.0
-			_hit_car(item["node"], "parkert bil")
-		"snow":
-			bus.slow_factor = 0.5
-		"cone":
-			var cost := rules.cone()
-			_flash("Kjegle!  -%d" % cost if cost > 0 else "Kjegle!", Color("ff9a3d"))
-			audio.cue("cone")
-			bus.speed *= 0.8
-			item["active"] = false
-			item["respawn"] = 0.0
-			_knock(item["node"])
-		"nisse":
-			var lost := rules.crash(Rules.NISSE_PENALTY)
-			if rules.crash_cooldown == Rules.CRASH_COOLDOWN:
-				_flash("HO HO HO!  -%d" % lost if lost > 0 else "HO HO HO!", Color("ff5a5a"))
-				audio.cue("nisse")
-				bus.speed *= 0.7
-				shake = 0.6
-				_say("crash", bus)
-			item["active"] = false
-			item["respawn"] = POWERUP_RESPAWN_SECONDS
-			_launch(item["node"])
-		"coffee":
-			bus.boost_left = BOOST_SECONDS
-			_flash("Kaffe! Turbo", Color("ffc27a"))
-			audio.cue(item["kind"])
-			_take(item, POWERUP_RESPAWN_SECONDS)
-		"clock":
-			rules.time_left += Rules.CLOCK_BONUS
-			_flash("+%d sekunder" % Rules.CLOCK_BONUS, Color("6fe39b"))
-			audio.cue(item["kind"])
-			_take(item, POWERUP_RESPAWN_SECONDS)
-		"double":
-			rules.double_left = Rules.DOUBLE_SECONDS
-			_flash("Dobbel poeng!", GOLD)
-			audio.cue(item["kind"])
-			_take(item, POWERUP_RESPAWN_SECONDS)
-
-
-func _take(item: Dictionary, respawn: float) -> void:
-	item["active"] = false
-	item["respawn"] = respawn
-	item["node"].visible = false
-	people_view.taken(item)
-
-
 ## A car always flies. It only costs the driver when the bus is not ramming.
 func _hit_car(node: Node3D, what: String) -> void:
 	_launch(node)
+	pad.rumble(0.6, 0.7, 0.25)
 	audio.car(node, bus.rams_cars())
 	if bus.rams_cars():
+		_say("rammed", node)
 		hud["action"].burst("ram")
 		_pop(node.position + Vector3.UP * 2.0)
 		return
@@ -776,11 +684,24 @@ func _hit_car(node: Node3D, what: String) -> void:
 ## Throws something high into the air, spinning, the way the bus was heading.
 func _launch(node: Node3D) -> void:
 	var away := bus.forward() * (20.0 + absf(bus.speed)) + Vector3.UP * 26.0
-	var flight := create_tween().set_parallel()
+	var flight := _flight(node)
 	flight.tween_property(node, "position", node.position + away, 1.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	flight.tween_property(node, "rotation", node.rotation + Vector3(11.0, 7.0, 5.0), 1.3)
-	flight.chain().tween_callback(func(): node.visible = false)
+	flight.chain().tween_callback(_hide_thrown.bind(node))
 	people_view.launched(node)
+
+
+func _flight(node: Node3D) -> Tween:
+	if flights.has(node):
+		flights[node].kill()
+	var flight := create_tween().set_parallel()
+	flights[node] = flight
+	return flight
+
+
+func _hide_thrown(node: Node3D) -> void:
+	node.visible = false
+	flights.erase(node)
 
 
 func _on_landed(seconds: float) -> void:
@@ -790,6 +711,7 @@ func _on_landed(seconds: float) -> void:
 	bus.squash(0.32)
 	hud["action"].burst("land")
 	shake = 0.4
+	pad.rumble(0.3, 0.8, 0.22)
 	_pop(bus.global_position + Vector3.UP)
 	audio.cue("land")
 
@@ -797,10 +719,10 @@ func _on_landed(seconds: float) -> void:
 ## Sends a cone flying from the front of the bus.
 func _knock(node: Node3D) -> void:
 	var away := -bus.global_transform.basis.z * 8.0 + Vector3.UP * 3.0
-	var flight := create_tween().set_parallel()
+	var flight := _flight(node)
 	flight.tween_property(node, "position", node.position + away, 0.5)
 	flight.tween_property(node, "rotation", Vector3(6.0, 2.0, 4.0), 0.5)
-	flight.chain().tween_callback(func(): node.visible = false)
+	flight.chain().tween_callback(_hide_thrown.bind(node))
 	people_view.knocked(node)
 
 
@@ -810,20 +732,24 @@ func _move_traffic(dt: float) -> void:
 		if car["cool"] > 0.0:  # Launched. It returns to the road later.
 			car["cool"] -= dt
 			if car["cool"] <= 0.0:
-				car["node"].visible = true
+				if absf(car["offset"] - offset_now) < 140.0:
+					car["cool"] = 1.0  # Never reappear in front of the driver.
+				else:
+					car["node"].visible = true
 			continue
 		car["offset"] = fposmod(car["offset"] + car["way"] * TRAFFIC_SPEED * dt, length)
 		if absf(car["offset"] - offset_now) > 500.0:
 			continue
 		var offset: float = car["offset"]
 		var side := _right_of(offset)
-		var pos: Vector3 = curve.sample_baked(offset) + side * 2.8 * car["way"]
+		var pos: Vector3 = curve.sample_baked(offset) + side * 3.05 * car["way"]
 		car["node"].position = pos
 		# Pitch only the visual node. Position and the hit test use the same route sample.
 		var rise := curve.sample_baked(offset + 2.0) - curve.sample_baked(offset - 2.0)
 		var pitch := atan2(rise.y, Vector2(rise.x, rise.z).length()) * float(car["way"])
 		car["node"].rotation = Vector3(pitch, atan2(-side.z, side.x) + (PI if car["way"] < 0.0 else 0.0), 0.0)
-		if _touches_bus(pos, 0.6):
+		# A waiting driver must never be charged by passing traffic.
+		if _touches_bus(pos, 0.6) and (bus.rams_cars() or not course.boarding()):
 			car["cool"] = 12.0
 			_hit_car(car["node"], "trafikk")
 
@@ -831,21 +757,33 @@ func _move_traffic(dt: float) -> void:
 func _on_hit_wall(what := "vegg") -> void:
 	if state != State.PLAY:
 		return
+	if rules.crash_cooldown > 0:
+		return
+	var saved := rules.pass_left > 0
 	var lost := rules.crash()
-	if rules.crash_cooldown == Rules.CRASH_COOLDOWN:
+	_log_crash(what, saved)
+	if saved:
+		course.saved()
+	else:
 		_flash("Krasj!  -%d" % lost if lost > 0 else "Krasj!", Color("ff5a5a"))
 		if what == "vegg":
 			audio.cue("crash")
 		shake = 0.8
+		pad.rumble(0.8, 1.0, 0.4)
 		bus.squash(0.3)
 		hud["action"].burst("crash")
 		_pop(bus.global_position + Vector3.UP * 2.0)
 		_say("crash", bus)
-		report["crash_log"].append("%s@%dm t=%d" % [what, curve.get_closest_offset(bus.global_position), Rules.ROUND_SECONDS - rules.time_left])
+
+
+func _log_crash(what: String, saved: bool) -> void:
+	var suffix := " (julekort)" if saved else ""
+	report.crash_log.append("%s@%dm t=%d%s" % [what, offset_now, round_clock, suffix])
 
 
 func _end_round() -> void:
 	state = State.RESULTS
+	results_age = 0.0
 	bus.throttle = 0.0
 	bus.steer = 0.0
 	audio.results()
@@ -853,7 +791,7 @@ func _end_round() -> void:
 	hud["hold"].visible = false
 	hud["turbo"].visible = false
 	sparks.emitting = false
-	_clear_bubbles()
+	chatter.clear()
 	if autopilot:
 		print("REPORT ", JSON.stringify({"score": rules.score, "passengers": rules.passengers,
 			"crashes": rules.crashes, "stops": report["stops"], "crash_log": report["crash_log"],
@@ -954,7 +892,7 @@ func _update_hud() -> void:
 	if playing:
 		status = "Rekke x%d" % maxi(rules.streak, 1)
 		if rules.double_left > 0.0:
-			status += "   DOBBEL POENG"
+			status += "   DOBLE POENG"
 		if bus.boost_left > 0.0:
 			status += "   TURBO"
 		status += "\nNeste: %s" % _next_stop()["name"]
